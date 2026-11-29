@@ -28,6 +28,12 @@ function unauthorized() {
   return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
 }
 
+/** Strip full Drive URL to just the folder ID, in case user pastes the full URL */
+function sanitizeFolderId(input: string): string {
+  const match = input.match(/\/folders\/([a-zA-Z0-9_-]+)/);
+  return match ? match[1] : input.trim();
+}
+
 export async function GET(req: NextRequest) {
   if (!(await isAdmin(req))) return unauthorized();
   await connectDB();
@@ -41,6 +47,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json() as {
     name: string; description?: string; price: number; googleDriveFolderId: string; isActive?: boolean;
   };
+  body.googleDriveFolderId = sanitizeFolderId(body.googleDriveFolderId);
   const product = await NotesProduct.create(body);
   return NextResponse.json({ success: true, product });
 }
@@ -50,6 +57,9 @@ export async function PATCH(req: NextRequest) {
   await connectDB();
   const body = await req.json() as { id: string; [key: string]: unknown };
   const { id, ...updates } = body;
+  if (typeof updates.googleDriveFolderId === 'string') {
+    updates.googleDriveFolderId = sanitizeFolderId(updates.googleDriveFolderId);
+  }
   const product = await NotesProduct.findByIdAndUpdate(id, updates, { new: true });
   return NextResponse.json({ success: true, product });
 }

@@ -69,7 +69,7 @@ export async function sendNotesAccessEmail(params: {
           <li>Click the "Open Study Materials" button above.</li>
           <li>Sign in to Google with <strong>${params.googleEmail}</strong>.</li>
           <li>You will see all your purchased study materials.</li>
-          <li>You can view, read, and download the notes from Google Drive.</li>
+          <li>You can view and read the notes from Google Drive (download is restricted).</li>
         </ol>
       </div>
 
