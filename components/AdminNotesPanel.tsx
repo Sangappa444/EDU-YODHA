@@ -222,7 +222,7 @@ export default function AdminNotesPanel() {
                     value={search}
                     onChange={e => setSearch(e.target.value)}
                     placeholder="Search student or email…"
-                    className="border border-slate-200 rounded-lg pl-9 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30 w-56"
+                    className="border border-slate-200 rounded-lg pl-9 pr-4 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30 w-56"
                   />
                 </div>
                 <button onClick={exportCSV} className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 border border-slate-200 px-3 py-2 rounded-lg">
@@ -387,7 +387,7 @@ export default function AdminNotesPanel() {
                     value={productForm[f.id as keyof typeof productForm] as string}
                     onChange={e => setProductForm(prev => ({ ...prev, [f.id]: e.target.value }))}
                     placeholder={f.placeholder}
-                    className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30"
+                    className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30"
                   />
                   {f.id === 'googleDriveFolderId' && (
                     <p className="text-xs text-slate-400 mt-1">

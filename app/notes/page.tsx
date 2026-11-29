@@ -338,7 +338,7 @@ export default function NotesPage() {
                   value={form[field.id as keyof typeof form]}
                   onChange={e => setForm(prev => ({ ...prev, [field.id]: e.target.value }))}
                   placeholder={field.placeholder}
-                  className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30 ${
+                  className={`w-full border rounded-xl px-4 py-3 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30 ${
                     formErrors[field.id] ? 'border-red-400 bg-red-50' : 'border-slate-300'
                   }`}
                 />
