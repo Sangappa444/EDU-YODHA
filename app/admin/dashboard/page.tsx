@@ -187,7 +187,7 @@ export default function AdminDashboard() {
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder="Search…"
-                className="border border-slate-200 rounded-lg pl-9 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30"
+                className="border border-slate-200 rounded-lg pl-9 pr-4 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30"
               />
             </div>
           </div>

@@ -71,7 +71,7 @@ export default function Navbar() {
               aria-label="EDU YODHA LLP Home"
             >
               <div className="relative">
-                <span className="text-xl font-extrabold text-[#0f172a] tracking-tight leading-none">
+                <span className="text-xl font-extrabold text-white tracking-tight leading-none">
                   EDU{" "}
                   <span className="text-[#1e40af]">YODHA</span>
                 </span>
