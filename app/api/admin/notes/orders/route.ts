@@ -8,9 +8,9 @@ import { sendNotesAccessEmail } from '@/lib/email';
 
 async function isAdmin(req: NextRequest): Promise<boolean> {
   try {
-    const token = req.cookies.get('admin-token')?.value;
+    const token = req.cookies.get('admin_token')?.value;
     if (!token) return false;
-    const secret = new TextEncoder().encode(process.env.JWT_SECRET!);
+    const secret = new TextEncoder().encode(process.env.JWT_SECRET || 'eduyodha-fallback-secret');
     await jwtVerify(token, secret);
     return true;
   } catch { return false; }
