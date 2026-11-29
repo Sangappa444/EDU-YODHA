@@ -1,16 +1,11 @@
 /**
  * Google Drive API utility
- * Uses a Service Account (or OAuth2) to grant/revoke viewer access to Drive folders.
- *
- * IMPORTANT – The service account must have DOMAIN-WIDE DELEGATION if the Drive
- * folders are owned by a Google Workspace account, OR the owner must have shared
- * the folders with the service account first.
+ * Uses a Service Account to grant/revoke viewer-only (no download) access.
  *
  * Required env vars:
- *   GOOGLE_SERVICE_ACCOUNT_EMAIL  – e.g. eduyodha-drive@project.iam.gserviceaccount.com
- *   GOOGLE_PRIVATE_KEY            – The private key from the service account JSON (with \n as newlines)
- *   GOOGLE_DRIVE_OWNER_EMAIL      – The Gmail/Workspace account that OWNS the Drive folders
- *                                   (used as impersonation subject when domain-wide delegation is ON)
+ *   GOOGLE_SERVICE_ACCOUNT_EMAIL
+ *   GOOGLE_PRIVATE_KEY  (with \n as newlines)
+ *   GOOGLE_DRIVE_OWNER_EMAIL  (owner of the Drive folders, for domain-wide delegation)
  */
 
 import { google } from 'googleapis';
@@ -23,7 +18,6 @@ function getDriveClient() {
     throw new Error('Missing GOOGLE_SERVICE_ACCOUNT_EMAIL or GOOGLE_PRIVATE_KEY env vars.');
   }
 
-  // Replace literal \n from env var storage with real newlines
   const privateKey = rawKey.replace(/\\n/g, '\n');
 
   const auth = new google.auth.GoogleAuth({
@@ -32,26 +26,53 @@ function getDriveClient() {
       private_key: privateKey,
     },
     scopes: ['https://www.googleapis.com/auth/drive'],
-    // If using domain-wide delegation, uncomment:
+    // Uncomment for domain-wide delegation (Google Workspace):
     // clientOptions: { subject: process.env.GOOGLE_DRIVE_OWNER_EMAIL },
   });
 
   return google.drive({ version: 'v3', auth });
 }
 
-/** Grant Viewer access. Returns the permission ID on success. */
+/**
+ * Restrict the folder so viewers CANNOT download, print, or copy.
+ * Call this once per folder (safe to call multiple times — idempotent).
+ */
+async function restrictFolderDownload(folderId: string): Promise<void> {
+  const drive = getDriveClient();
+  try {
+    await drive.files.update({
+      fileId: folderId,
+      requestBody: {
+        copyRequiresWriterPermission: true, // blocks download/copy for viewers
+      },
+      fields: 'id,copyRequiresWriterPermission',
+    });
+  } catch (err) {
+    // Non-fatal — log but don't block the permission grant
+    console.warn('[Drive] Could not set copyRequiresWriterPermission:', err);
+  }
+}
+
+/**
+ * Grant VIEW-ONLY access (no download, no copy).
+ * Returns the permission ID on success.
+ */
 export async function grantDriveAccess(
   folderId: string,
   studentGoogleEmail: string
 ): Promise<string> {
   const drive = getDriveClient();
 
+  // 1. Enforce view-only restriction on the folder first
+  await restrictFolderDownload(folderId);
+
+  // 2. Grant reader (viewer) permission
   const res = await drive.permissions.create({
     fileId: folderId,
     sendNotificationEmail: true,
     requestBody: {
       type: 'user',
-      role: 'reader',
+      role: 'reader',       // view-only
       emailAddress: studentGoogleEmail,
     },
     fields: 'id',
