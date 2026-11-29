@@ -18,6 +18,7 @@ const navLinks: NavLink[] = [
   { label: "Our Services", href: "/services" },
   { label: "Internships", href: "/internships" },
   { label: "Career Guide", href: "/career-guide" },
+  { label: "Study Notes", href: "/notes" },
   { label: "Learning", href: "/learning" },
   { label: "Careers", href: "/careers" },
   { label: "Contact Us", href: "/contact" },

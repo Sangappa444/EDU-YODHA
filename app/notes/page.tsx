@@ -1,0 +1,464 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { BookOpen, ShoppingCart, CheckCircle2, AlertCircle, Loader2, ExternalLink, RefreshCw } from 'lucide-react';
+
+interface Product {
+  _id: string;
+  name: string;
+  description: string;
+  price: number;
+}
+
+type Step = 'browse' | 'checkout' | 'processing' | 'success' | 'pending-access' | 'error';
+
+interface RazorpayOptions {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  order_id: string;
+  handler: (response: RazorpayResponse) => void;
+  prefill: { name: string; email: string; contact: string };
+  theme: { color: string };
+  modal?: { ondismiss: () => void };
+}
+
+type RazorpayConstructor = new (options: RazorpayOptions) => { open(): void };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const getRazorpay = (): RazorpayConstructor => (window as any).Razorpay as RazorpayConstructor;
+
+interface RazorpayResponse {
+  razorpay_payment_id: string;
+  razorpay_order_id: string;
+  razorpay_signature: string;
+}
+
+export default function NotesPage() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [step, setStep] = useState<Step>('browse');
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [form, setForm] = useState({ studentName: '', studentEmail: '', googleEmail: '', mobileNumber: '' });
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [orderId, setOrderId] = useState('');
+  const [driveFolderUrl, setDriveFolderUrl] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [checkingStatus, setCheckingStatus] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/notes/products')
+      .then(r => r.json())
+      .then((d: { products: Product[] }) => setProducts(d.products ?? []))
+      .catch(() => setProducts([]))
+      .finally(() => setLoadingProducts(false));
+  }, []);
+
+  function validateForm() {
+    const errors: Record<string, string> = {};
+    if (!form.studentName.trim()) errors.studentName = 'Full name is required.';
+    if (!form.studentEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.studentEmail))
+      errors.studentEmail = 'Valid email required.';
+    if (!form.googleEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.googleEmail))
+      errors.googleEmail = 'Valid Google account email required.';
+    return errors;
+  }
+
+  async function handleProceedToCheckout(product: Product) {
+    setSelectedProduct(product);
+    setStep('checkout');
+    setForm({ studentName: '', studentEmail: '', googleEmail: '', mobileNumber: '' });
+    setFormErrors({});
+  }
+
+  async function loadRazorpay(): Promise<boolean> {
+    if (typeof window !== 'undefined' && getRazorpay()) return true;
+    return new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+  }
+
+  async function handlePay() {
+    const errors = validateForm();
+    if (Object.keys(errors).length > 0) { setFormErrors(errors); return; }
+    if (!selectedProduct) return;
+
+    setSubmitting(true);
+    setFormErrors({});
+
+    try {
+      // Create order on backend
+      const res = await fetch('/api/notes/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productId: selectedProduct._id,
+          studentName: form.studentName,
+          studentEmail: form.studentEmail,
+          googleEmail: form.googleEmail,
+          mobileNumber: form.mobileNumber,
+        }),
+      });
+      const data = await res.json() as {
+        success: boolean; error?: string;
+        orderId?: string; razorpayOrderId?: string;
+        amount?: number; productName?: string; keyId?: string;
+      };
+
+      if (!data.success || !data.razorpayOrderId) {
+        setErrorMsg(data.error ?? 'Failed to create order.');
+        setStep('error');
+        return;
+      }
+
+      setOrderId(data.orderId ?? '');
+
+      // Load & open Razorpay
+      const loaded = await loadRazorpay();
+      if (!loaded) {
+        setErrorMsg('Failed to load payment gateway. Please refresh and try again.');
+        setStep('error');
+        return;
+      }
+
+      const RazorpayClass = getRazorpay();
+      const rzp = new RazorpayClass({
+        key: data.keyId ?? '',
+        amount: (data.amount ?? 0) * 100,
+        currency: 'INR',
+        name: 'EDU YODHA LLP',
+        description: data.productName ?? '',
+        order_id: data.razorpayOrderId,
+        handler: async (response) => {
+          setStep('processing');
+          await handleVerify(response, data.orderId ?? '');
+        },
+        prefill: {
+          name: form.studentName,
+          email: form.studentEmail,
+          contact: form.mobileNumber,
+        },
+        theme: { color: '#1e40af' },
+        modal: { ondismiss: () => setSubmitting(false) },
+      });
+      rzp.open();
+    } catch {
+      setErrorMsg('Something went wrong. Please try again.');
+      setStep('error');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleVerify(response: RazorpayResponse, oid: string) {
+    try {
+      const res = await fetch('/api/notes/verify-payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          razorpayPaymentId: response.razorpay_payment_id,
+          razorpayOrderId: response.razorpay_order_id,
+          razorpaySignature: response.razorpay_signature,
+        }),
+      });
+      const data = await res.json() as {
+        success: boolean; accessStatus?: string;
+        driveFolderUrl?: string | null; error?: string;
+      };
+
+      if (data.success && data.accessStatus === 'granted' && data.driveFolderUrl) {
+        setDriveFolderUrl(data.driveFolderUrl);
+        setStep('success');
+      } else if (data.success && data.accessStatus !== 'granted') {
+        setOrderId(oid);
+        setStep('pending-access');
+      } else {
+        setErrorMsg(data.error ?? 'Payment verification failed.');
+        setStep('error');
+      }
+    } catch {
+      setErrorMsg('Payment verified but access check failed. Please contact support.');
+      setStep('error');
+    }
+  }
+
+  async function checkAccessStatus() {
+    if (!orderId) return;
+    setCheckingStatus(true);
+    try {
+      const res = await fetch(`/api/notes/order-status?orderId=${orderId}`);
+      const data = await res.json() as { accessStatus: string; driveFolderUrl?: string | null };
+      if (data.accessStatus === 'granted' && data.driveFolderUrl) {
+        setDriveFolderUrl(data.driveFolderUrl);
+        setStep('success');
+      }
+    } catch { /* ignore */ }
+    finally { setCheckingStatus(false); }
+  }
+
+  // ─── RENDER ────────────────────────────────────────────────────────────────
+
+  if (step === 'processing') return (
+    <main className="min-h-screen bg-white flex items-center justify-center px-4">
+      <div className="text-center max-w-sm">
+        <Loader2 className="w-14 h-14 text-[#1e40af] animate-spin mx-auto mb-6" />
+        <h2 className="text-2xl font-bold text-[#0f172a] mb-2">Processing Payment…</h2>
+        <p className="text-slate-500">Please wait while we verify your payment and set up your access.</p>
+      </div>
+    </main>
+  );
+
+  if (step === 'success') return (
+    <main className="min-h-screen bg-white flex items-center justify-center px-4">
+      <div className="max-w-md w-full text-center">
+        <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-6">
+          <CheckCircle2 className="w-10 h-10 text-green-600" />
+        </div>
+        <h2 className="text-3xl font-bold text-[#0f172a] mb-3">Your Notes Are Ready!</h2>
+        <p className="text-slate-500 mb-2">
+          <strong>{selectedProduct?.name}</strong> access has been granted to:
+        </p>
+        <p className="text-[#1e40af] font-semibold mb-6">{form.googleEmail}</p>
+        <p className="text-sm text-slate-500 mb-6">
+          An email with instructions has been sent to <strong>{form.studentEmail}</strong>.
+        </p>
+        <a
+          href={driveFolderUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 bg-[#1e40af] hover:bg-[#1e3a8a] text-white font-bold px-8 py-4 rounded-xl transition-colors text-lg shadow-lg"
+        >
+          <ExternalLink className="w-5 h-5" />
+          Open Google Drive Notes
+        </a>
+        <p className="text-xs text-slate-400 mt-4">
+          Sign in with <strong>{form.googleEmail}</strong> to view the materials.
+        </p>
+        <button
+          onClick={() => { setStep('browse'); setSelectedProduct(null); }}
+          className="mt-6 text-sm text-slate-500 hover:text-slate-700 underline"
+        >
+          Buy more subjects
+        </button>
+      </div>
+    </main>
+  );
+
+  if (step === 'pending-access') return (
+    <main className="min-h-screen bg-white flex items-center justify-center px-4">
+      <div className="max-w-md w-full text-center">
+        <div className="w-20 h-20 rounded-full bg-blue-100 flex items-center justify-center mx-auto mb-6">
+          <Loader2 className="w-10 h-10 text-[#1e40af]" />
+        </div>
+        <h2 className="text-2xl font-bold text-[#0f172a] mb-3">Payment Successful!</h2>
+        <p className="text-slate-500 mb-6">Your study materials are being prepared. This usually takes a few seconds.</p>
+        <button
+          onClick={checkAccessStatus}
+          disabled={checkingStatus}
+          className="inline-flex items-center gap-2 bg-[#1e40af] hover:bg-[#1e3a8a] text-white font-semibold px-6 py-3 rounded-xl transition-colors disabled:opacity-60"
+        >
+          <RefreshCw className={`w-4 h-4 ${checkingStatus ? 'animate-spin' : ''}`} />
+          {checkingStatus ? 'Checking…' : 'Check Access Status'}
+        </button>
+        <p className="text-xs text-slate-400 mt-4">
+          If access is not granted within 5 minutes, please contact us at eduyodha1@gmail.com with your payment ID.
+        </p>
+      </div>
+    </main>
+  );
+
+  if (step === 'error') return (
+    <main className="min-h-screen bg-white flex items-center justify-center px-4">
+      <div className="max-w-md w-full text-center">
+        <div className="w-20 h-20 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-6">
+          <AlertCircle className="w-10 h-10 text-red-600" />
+        </div>
+        <h2 className="text-2xl font-bold text-[#0f172a] mb-3">Something Went Wrong</h2>
+        <p className="text-slate-500 mb-6">{errorMsg}</p>
+        <button onClick={() => setStep('browse')} className="bg-[#1e40af] text-white px-6 py-3 rounded-xl font-semibold">
+          Try Again
+        </button>
+      </div>
+    </main>
+  );
+
+  // ─── CHECKOUT STEP ─────────────────────────────────────────────────────────
+  if (step === 'checkout' && selectedProduct) return (
+    <main className="min-h-screen bg-white">
+      <section className="bg-[#0f172a] py-16 px-4 text-center">
+        <div className="max-w-2xl mx-auto">
+          <h1 className="text-3xl md:text-4xl font-bold text-white mb-3">Complete Your Purchase</h1>
+          <p className="text-slate-400">You are purchasing: <span className="text-white font-semibold">{selectedProduct.name}</span></p>
+        </div>
+      </section>
+
+      <section className="py-12 px-4">
+        <div className="max-w-lg mx-auto">
+          {/* Product Summary */}
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 mb-8">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-semibold text-[#0f172a] text-lg">{selectedProduct.name}</p>
+                <p className="text-slate-500 text-sm mt-1">{selectedProduct.description}</p>
+              </div>
+              <div className="text-right">
+                <p className="text-2xl font-bold text-[#1e40af]">₹{selectedProduct.price}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Important Notice */}
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 flex gap-3">
+            <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <p className="text-sm text-amber-800">
+              <strong>Important:</strong> Please enter the correct Google account email. Your purchased study materials will automatically be shared with this account after successful payment.
+            </p>
+          </div>
+
+          {/* Form */}
+          <div className="space-y-5">
+            {[
+              { id: 'studentName', label: 'Full Name', type: 'text', placeholder: 'Your full name', required: true },
+              { id: 'studentEmail', label: 'Your Email (for receipt)', type: 'email', placeholder: 'you@example.com', required: true },
+              { id: 'googleEmail', label: 'Google Account Email (for Drive access)', type: 'email', placeholder: 'your.name@gmail.com', required: true },
+              { id: 'mobileNumber', label: 'Mobile Number (optional)', type: 'tel', placeholder: '+91 XXXXX XXXXX', required: false },
+            ].map(field => (
+              <div key={field.id}>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                  {field.label} {field.required && <span className="text-red-500">*</span>}
+                </label>
+                <input
+                  type={field.type}
+                  value={form[field.id as keyof typeof form]}
+                  onChange={e => setForm(prev => ({ ...prev, [field.id]: e.target.value }))}
+                  placeholder={field.placeholder}
+                  className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30 ${
+                    formErrors[field.id] ? 'border-red-400 bg-red-50' : 'border-slate-300'
+                  }`}
+                />
+                {formErrors[field.id] && (
+                  <p className="text-xs text-red-500 mt-1 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3" /> {formErrors[field.id]}
+                  </p>
+                )}
+                {field.id === 'googleEmail' && (
+                  <p className="text-xs text-slate-400 mt-1">Must be a Gmail or Google Workspace account.</p>
+                )}
+              </div>
+            ))}
+
+            <div className="flex gap-3 pt-2">
+              <button
+                onClick={() => setStep('browse')}
+                className="flex-1 border border-slate-300 text-slate-600 hover:bg-slate-50 py-3 rounded-xl font-semibold text-sm transition-colors"
+              >
+                ← Back
+              </button>
+              <button
+                onClick={handlePay}
+                disabled={submitting}
+                className="flex-1 bg-[#1e40af] hover:bg-[#1e3a8a] disabled:opacity-60 text-white py-3 rounded-xl font-bold text-sm transition-colors flex items-center justify-center gap-2"
+              >
+                {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShoppingCart className="w-4 h-4" />}
+                {submitting ? 'Preparing…' : `Pay ₹${selectedProduct.price}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+
+  // ─── BROWSE / PRODUCT LISTING ───────────────────────────────────────────────
+  return (
+    <main className="min-h-screen bg-white">
+      {/* Hero */}
+      <section className="bg-[#0f172a] py-20 px-4 text-center">
+        <div className="max-w-3xl mx-auto">
+          <div className="inline-flex items-center gap-2 bg-[#1e40af]/20 text-[#60a5fa] text-sm px-4 py-1.5 rounded-full mb-6">
+            <BookOpen className="w-4 h-4" /> EDU YODHA Study Materials
+          </div>
+          <h1 className="text-4xl md:text-5xl font-bold text-white mb-4">Purchase Study Notes</h1>
+          <p className="text-slate-300 text-lg max-w-xl mx-auto">
+            Buy once, access instantly via Google Drive. High-quality subject notes prepared by educators.
+          </p>
+        </div>
+      </section>
+
+      {/* How it Works */}
+      <section className="py-10 px-4 bg-slate-50 border-b border-slate-200">
+        <div className="max-w-4xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
+          {[
+            { step: '1', text: 'Select a subject' },
+            { step: '2', text: 'Enter your Google email' },
+            { step: '3', text: 'Complete payment' },
+            { step: '4', text: 'Access notes instantly' },
+          ].map(s => (
+            <div key={s.step}>
+              <div className="w-10 h-10 rounded-full bg-[#1e40af] text-white font-bold text-lg flex items-center justify-center mx-auto mb-3">{s.step}</div>
+              <p className="text-sm text-slate-600 font-medium">{s.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Products */}
+      <section className="py-16 px-4">
+        <div className="max-w-6xl mx-auto">
+          <h2 className="text-2xl font-bold text-[#0f172a] mb-2 text-center">Available Subjects</h2>
+          <p className="text-slate-500 text-center mb-10">Click on any subject to purchase and get instant access.</p>
+
+          {loadingProducts ? (
+            <div className="flex items-center justify-center py-20 text-slate-400">
+              <Loader2 className="w-8 h-8 animate-spin mr-3" /> Loading subjects…
+            </div>
+          ) : products.length === 0 ? (
+            <div className="text-center py-20 text-slate-400">
+              <BookOpen className="w-12 h-12 mx-auto mb-4 opacity-30" />
+              <p className="text-lg">No study materials available yet.</p>
+              <p className="text-sm mt-2">Check back soon or contact us.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {products.map(product => (
+                <div
+                  key={product._id}
+                  className="bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-lg hover:border-[#1e40af]/30 transition-all group"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-[#1e40af]/10 flex items-center justify-center mb-4 group-hover:bg-[#1e40af]/20 transition-colors">
+                    <BookOpen className="w-6 h-6 text-[#1e40af]" />
+                  </div>
+                  <h3 className="text-lg font-bold text-[#0f172a] mb-2">{product.name}</h3>
+                  <p className="text-slate-500 text-sm mb-4 leading-relaxed">{product.description}</p>
+                  <div className="flex items-center justify-between">
+                    <span className="text-2xl font-bold text-[#1e40af]">₹{product.price}</span>
+                    <button
+                      onClick={() => handleProceedToCheckout(product)}
+                      className="flex items-center gap-2 bg-[#0f172a] hover:bg-[#1e40af] text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-colors"
+                    >
+                      <ShoppingCart className="w-4 h-4" /> Buy Now
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Trust Footer */}
+      <section className="py-10 px-4 bg-slate-50 border-t border-slate-200">
+        <div className="max-w-4xl mx-auto text-center text-slate-500 text-sm">
+          <p>🔒 Secure payment via Razorpay &nbsp;·&nbsp; 📂 Instant Google Drive access &nbsp;·&nbsp; 📧 Email confirmation included</p>
+          <p className="mt-2">Questions? Contact us at <a href="mailto:eduyodha1@gmail.com" className="text-[#1e40af] hover:underline">eduyodha1@gmail.com</a></p>
+        </div>
+      </section>
+    </main>
+  );
+}

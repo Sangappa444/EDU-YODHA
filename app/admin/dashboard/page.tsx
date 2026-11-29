@@ -4,8 +4,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Users, MessageSquare, LogOut, RefreshCw, CheckCircle2,
-  Clock, XCircle, Eye, ChevronDown, Search, BarChart3
+  Clock, XCircle, Eye, ChevronDown, Search, BarChart3, BookOpen
 } from 'lucide-react';
+import AdminNotesPanel from '@/components/AdminNotesPanel';
 
 interface Application {
   _id: string;
@@ -45,7 +46,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const [tab, setTab] = useState<'applications' | 'enquiries'>('applications');
+  const [tab, setTab] = useState<'applications' | 'enquiries' | 'notes'>('applications');
   const [applications, setApplications] = useState<Application[]>([]);
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -172,6 +173,12 @@ export default function AdminDashboard() {
               >
                 <span className="flex items-center gap-2"><MessageSquare className="w-4 h-4" />Enquiries ({enquiries.length})</span>
               </button>
+              <button
+                onClick={() => setTab('notes')}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${tab === 'notes' ? 'bg-[#1e40af] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+              >
+                <span className="flex items-center gap-2"><BookOpen className="w-4 h-4" />Notes & Access</span>
+              </button>
             </div>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -188,6 +195,10 @@ export default function AdminDashboard() {
           {loading ? (
             <div className="flex items-center justify-center py-20 text-slate-400">
               <RefreshCw className="w-6 h-6 animate-spin mr-2" /> Loading…
+            </div>
+          ) : tab === 'notes' ? (
+            <div className="p-6">
+              <AdminNotesPanel />
             </div>
           ) : tab === 'applications' ? (
             <div className="overflow-x-auto">

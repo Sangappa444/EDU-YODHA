@@ -1,0 +1,36 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { connectDB } from '@/lib/db';
+import NotesOrder from '@/lib/models/NotesOrder';
+import NotesProduct, { INotesProduct } from '@/lib/models/NotesProduct';
+import { driveFolderUrl } from '@/lib/googleDrive';
+
+export async function GET(req: NextRequest) {
+  const orderId = req.nextUrl.searchParams.get('orderId');
+  if (!orderId) {
+    return NextResponse.json({ success: false, error: 'orderId required.' }, { status: 400 });
+  }
+
+  await connectDB();
+  const order = await NotesOrder.findById(orderId).lean() as {
+    paymentStatus: string;
+    accessStatus: string;
+    productId: unknown;
+  } | null;
+
+  if (!order) {
+    return NextResponse.json({ success: false, error: 'Order not found.' }, { status: 404 });
+  }
+
+  const product = await NotesProduct.findById(order.productId).lean() as INotesProduct | null;
+
+  return NextResponse.json({
+    success: true,
+    paymentStatus: order.paymentStatus,
+    accessStatus: order.accessStatus,
+    productName: product?.name ?? '',
+    driveFolderUrl:
+      order.accessStatus === 'granted' && product
+        ? driveFolderUrl(product.googleDriveFolderId)
+        : null,
+  });
+}
