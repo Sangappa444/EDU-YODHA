@@ -1,36 +1,29 @@
 /**
  * Google Drive API utility
- * Uses a Service Account to grant/revoke viewer-only (no download) access.
+ * Uses OAuth2 (refresh token) to grant/revoke viewer-only (no download) access.
+ * Operates as the Drive owner (sangappaa92@gmail.com) via their OAuth2 credentials.
  *
  * Required env vars:
- *   GOOGLE_SERVICE_ACCOUNT_EMAIL
- *   GOOGLE_PRIVATE_KEY  (with \n as newlines)
- *   GOOGLE_DRIVE_OWNER_EMAIL  (owner of the Drive folders, for domain-wide delegation)
+ *   GOOGLE_CLIENT_ID
+ *   GOOGLE_CLIENT_SECRET
+ *   GOOGLE_REFRESH_TOKEN
  */
 
 import { google } from 'googleapis';
 
 function getDriveClient() {
-  const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-  const rawKey = process.env.GOOGLE_PRIVATE_KEY;
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN;
 
-  if (!email || !rawKey) {
-    throw new Error('Missing GOOGLE_SERVICE_ACCOUNT_EMAIL or GOOGLE_PRIVATE_KEY env vars.');
+  if (!clientId || !clientSecret || !refreshToken) {
+    throw new Error('Missing GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, or GOOGLE_REFRESH_TOKEN env vars.');
   }
 
-  const privateKey = rawKey.replace(/\\n/g, '\n');
+  const oauth2Client = new google.auth.OAuth2(clientId, clientSecret);
+  oauth2Client.setCredentials({ refresh_token: refreshToken });
 
-  const auth = new google.auth.GoogleAuth({
-    credentials: {
-      client_email: email,
-      private_key: privateKey,
-    },
-    scopes: ['https://www.googleapis.com/auth/drive'],
-    // Uncomment for domain-wide delegation (Google Workspace):
-    // clientOptions: { subject: process.env.GOOGLE_DRIVE_OWNER_EMAIL },
-  });
-
-  return google.drive({ version: 'v3', auth });
+  return google.drive({ version: 'v3', auth: oauth2Client });
 }
 
 /**
