@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { BookOpen, ShoppingCart, CheckCircle2, AlertCircle, Loader2, ExternalLink, RefreshCw, GraduationCap, FileText, FolderOpen } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { BookOpen, ShoppingCart, CheckCircle2, AlertCircle, Loader2, ExternalLink, RefreshCw, GraduationCap, FileText, FolderOpen, Share2, Check } from 'lucide-react';
 
 interface Product {
   _id: string;
@@ -49,8 +49,27 @@ export default function NotesPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [activeCategory, setActiveCategory] = useState<'all' | 'engineering' | 'kea' | 'others'>('all');
+  const [copiedProductId, setCopiedProductId] = useState('');
+  const [focusedProductId, setFocusedProductId] = useState<string | null>(null);
+  const productRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const topRef = useRef<HTMLDivElement | null>(null);
+
+  function focusProduct(product: Product) {
+    setFocusedProductId(product._id);
+    setTimeout(() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  }
+
+  function clearFocus() {
+    setFocusedProductId(null);
+    // remove ?product= from URL without reload
+    window.history.replaceState({}, '', '/notes');
+  }
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const pid = params.get('product');
+    if (pid) setFocusedProductId(pid);
+
     fetch('/api/notes/products')
       .then(r => r.json())
       .then((d: { products: Product[] }) => setProducts(d.products ?? []))
@@ -380,6 +399,9 @@ export default function NotesPage() {
   // ─── BROWSE / PRODUCT LISTING ───────────────────────────────────────────────
   return (
     <main className="min-h-screen bg-white">
+      {/* Scroll anchor — focused product snaps here */}
+      <div ref={topRef} />
+
       {/* Hero */}
       <section className="bg-[#0f172a] py-20 px-4 text-center">
         <div className="max-w-3xl mx-auto">
@@ -412,34 +434,7 @@ export default function NotesPage() {
 
       {/* Products */}
       <section className="py-16 px-4">
-        <div className="max-w-6xl mx-auto">
-          <h2 className="text-2xl font-bold text-[#0f172a] mb-2 text-center">Available Study Materials</h2>
-          <p className="text-slate-500 text-center mb-8">Click on any subject to purchase and get instant access.</p>
-
-          {/* Category Tabs */}
-          <div className="flex flex-wrap justify-center gap-3 mb-10">
-            {[
-              { key: 'all', label: 'All Subjects', icon: <BookOpen className="w-4 h-4" /> },
-              { key: 'engineering', label: 'Engineering EDU YODHA Notes', icon: <GraduationCap className="w-4 h-4" /> },
-              { key: 'kea', label: 'KEA Exams', icon: <FileText className="w-4 h-4" /> },
-              { key: 'others', label: 'Others', icon: <FolderOpen className="w-4 h-4" /> },
-            ].map(cat => (
-              <button
-                key={cat.key}
-                onClick={() => setActiveCategory(cat.key as typeof activeCategory)}
-                className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-semibold text-sm transition-all ${
-                  activeCategory === cat.key
-                    ? 'bg-[#1e40af] text-white shadow-lg shadow-blue-200'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {cat.icon} {cat.label}
-                <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeCategory === cat.key ? 'bg-white/20' : 'bg-slate-200'}`}>
-                  {cat.key === 'all' ? products.length : products.filter(p => p.category === cat.key).length}
-                </span>
-              </button>
-            ))}
-          </div>
+        <div className="max-w-4xl mx-auto">
 
           {loadingProducts ? (
             <div className="flex items-center justify-center py-20 text-slate-400">
@@ -451,60 +446,183 @@ export default function NotesPage() {
               <p className="text-lg">No study materials available yet.</p>
               <p className="text-sm mt-2">Check back soon or contact us.</p>
             </div>
-          ) : (
-            (() => {
-              const categories: { key: 'engineering' | 'kea' | 'others'; label: string; icon: React.ReactNode; color: string }[] = [
-                { key: 'engineering', label: '🎓 Engineering EDU YODHA Notes', icon: <GraduationCap className="w-5 h-5" />, color: 'text-blue-700 border-blue-200 bg-blue-50' },
-                { key: 'kea', label: '📋 KEA Exams', icon: <FileText className="w-5 h-5" />, color: 'text-purple-700 border-purple-200 bg-purple-50' },
-                { key: 'others', label: '📁 Others', icon: <FolderOpen className="w-5 h-5" />, color: 'text-slate-700 border-slate-200 bg-slate-50' },
-              ];
+          ) : (() => {
+            // ── Shared product card helper ────────────────────────────────
+            const ProductCard = ({ product, featured = false }: { product: Product; featured?: boolean }) => (
+              <div
+                ref={el => { productRefs.current[product._id] = el; }}
+                onClick={() => !featured && focusProduct(product)}
+                className={`bg-white border rounded-2xl transition-all group ${
+                  featured
+                    ? 'border-[#1e40af] shadow-xl shadow-blue-100 p-8'
+                    : 'border-slate-200 hover:shadow-lg hover:border-[#1e40af]/30 p-6 cursor-pointer'
+                }`}
+              >
+                <div className={`flex items-start gap-4 ${featured ? 'mb-6' : 'mb-4'}`}>
+                  <div className={`rounded-xl bg-[#1e40af]/10 flex items-center justify-center shrink-0 group-hover:bg-[#1e40af]/20 transition-colors ${featured ? 'w-16 h-16' : 'w-12 h-12'}`}>
+                    <BookOpen className={`text-[#1e40af] ${featured ? 'w-8 h-8' : 'w-6 h-6'}`} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    {featured && (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1e40af] bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full mb-2">
+                        📌 Selected
+                      </span>
+                    )}
+                    <h3 className={`font-bold text-[#0f172a] ${featured ? 'text-2xl mb-2' : 'text-lg mb-1'}`}>{product.name}</h3>
+                    <p className="text-slate-500 text-sm leading-relaxed">{product.description}</p>
+                  </div>
+                </div>
 
-              const visibleCategories = activeCategory === 'all'
-                ? categories
-                : categories.filter(c => c.key === activeCategory);
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className={`font-bold text-[#1e40af] ${featured ? 'text-3xl' : 'text-2xl'}`}>₹{product.price}</span>
+                    <button
+                      onClick={e => {
+                        e.stopPropagation();
+                        const url = `${window.location.origin}/notes?product=${product._id}`;
+                        navigator.clipboard.writeText(url);
+                        setCopiedProductId(product._id);
+                        setTimeout(() => setCopiedProductId(''), 2500);
+                      }}
+                      className={`flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border transition-all ${
+                        copiedProductId === product._id
+                          ? 'bg-green-50 border-green-300 text-green-600'
+                          : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-blue-50 hover:border-blue-200 hover:text-[#1e40af]'
+                      }`}
+                    >
+                      {copiedProductId === product._id
+                        ? <><Check className="w-3.5 h-3.5" /> Copied!</>
+                        : <><Share2 className="w-3.5 h-3.5" /> Share</>}
+                    </button>
+                  </div>
+                  <button
+                    onClick={e => { e.stopPropagation(); handleProceedToCheckout(product); }}
+                    className={`flex items-center gap-2 bg-[#1e40af] hover:bg-[#1e3a8a] text-white rounded-xl font-bold transition-colors ${
+                      featured ? 'px-8 py-3.5 text-base' : 'px-5 py-2.5 text-sm'
+                    }`}
+                  >
+                    <ShoppingCart className={featured ? 'w-5 h-5' : 'w-4 h-4'} />
+                    {featured ? `Buy Now — ₹${product.price}` : 'Buy Now'}
+                  </button>
+                </div>
+
+                {featured && (
+                  <div className="mt-5 pt-5 border-t border-slate-100 grid grid-cols-3 gap-4 text-center text-xs text-slate-500">
+                    <div>🔒 Secure Payment</div>
+                    <div>📂 Instant Drive Access</div>
+                    <div>📧 Email Confirmation</div>
+                  </div>
+                )}
+              </div>
+            );
+
+            // ── focused view (click or ?product= URL) ────────────────────
+            const focusedProduct = focusedProductId ? products.find(p => p._id === focusedProductId) : null;
+
+            if (focusedProduct) {
+              const recommended = products.filter(p => p._id !== focusedProduct._id && (p.category ?? 'others') === (focusedProduct.category ?? 'others'));
+              const others = products.filter(p => p._id !== focusedProduct._id && (p.category ?? 'others') !== (focusedProduct.category ?? 'others')).slice(0, 3);
 
               return (
+                <div>
+                  {/* Back button */}
+                  <button
+                    onClick={clearFocus}
+                    className="mb-6 inline-flex items-center gap-2 text-sm text-slate-500 hover:text-[#1e40af] transition-colors"
+                  >
+                    ← Back to all subjects
+                  </button>
+
+                  {/* Featured product */}
+                  <div className="mb-10">
+                    <ProductCard product={focusedProduct} featured />
+                  </div>
+
+                  {/* Recommended from same category */}
+                  {recommended.length > 0 && (
+                    <div className="mb-10">
+                      <h3 className="text-lg font-bold text-[#0f172a] mb-4 flex items-center gap-2">
+                        <span className="w-1 h-6 bg-[#1e40af] rounded-full inline-block"></span>
+                        More in this category
+                      </h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        {recommended.map(p => <ProductCard key={p._id} product={p} />)}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* A few from other categories */}
+                  {others.length > 0 && (
+                    <div>
+                      <h3 className="text-lg font-bold text-[#0f172a] mb-4 flex items-center gap-2">
+                        <span className="w-1 h-6 bg-slate-300 rounded-full inline-block"></span>
+                        You might also like
+                      </h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        {others.map(p => <ProductCard key={p._id} product={p} />)}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="text-center mt-10">
+                    <button onClick={clearFocus} className="text-sm text-[#1e40af] hover:underline">← View all study materials</button>
+                  </div>
+                </div>
+              );
+            }
+
+            // ── Normal view — all categories ─────────────────────────────
+            const categories: { key: 'engineering' | 'kea' | 'others'; label: string; icon: React.ReactNode; color: string }[] = [
+              { key: 'engineering', label: '🎓 Engineering EDU YODHA Notes', icon: <GraduationCap className="w-5 h-5" />, color: 'text-blue-700 border-blue-200 bg-blue-50' },
+              { key: 'kea', label: '📋 KEA Exams', icon: <FileText className="w-5 h-5" />, color: 'text-purple-700 border-purple-200 bg-purple-50' },
+              { key: 'others', label: '📁 Others', icon: <FolderOpen className="w-5 h-5" />, color: 'text-slate-700 border-slate-200 bg-slate-50' },
+            ];
+
+            return (
+              <div>
+                <h2 className="text-2xl font-bold text-[#0f172a] mb-2 text-center">Available Study Materials</h2>
+                <p className="text-slate-500 text-center mb-8">Click on any subject to purchase and get instant access.</p>
+
+                {/* Category Tabs */}
+                <div className="flex flex-wrap justify-center gap-3 mb-10">
+                  {[{ key: 'all', label: 'All', icon: <BookOpen className="w-4 h-4" /> },
+                    { key: 'engineering', label: 'Engineering', icon: <GraduationCap className="w-4 h-4" /> },
+                    { key: 'kea', label: 'KEA Exams', icon: <FileText className="w-4 h-4" /> },
+                    { key: 'others', label: 'Others', icon: <FolderOpen className="w-4 h-4" /> },
+                  ].map(cat => (
+                    <button key={cat.key}
+                      onClick={() => setActiveCategory(cat.key as typeof activeCategory)}
+                      className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-semibold text-sm transition-all ${
+                        activeCategory === cat.key ? 'bg-[#1e40af] text-white shadow-lg shadow-blue-200' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {cat.icon} {cat.label}
+                      <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeCategory === cat.key ? 'bg-white/20' : 'bg-slate-200'}`}>
+                        {cat.key === 'all' ? products.length : products.filter(p => p.category === cat.key).length}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
                 <div className="space-y-12">
-                  {visibleCategories.map(cat => {
+                  {(activeCategory === 'all' ? categories : categories.filter(c => c.key === activeCategory)).map(cat => {
                     const catProducts = products.filter(p => (p.category ?? 'others') === cat.key);
                     if (catProducts.length === 0) return null;
                     return (
                       <div key={cat.key}>
-                        {/* Section Header */}
                         <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border font-bold text-sm mb-6 ${cat.color}`}>
-                          {cat.icon} {cat.label}
-                          <span className="ml-1 opacity-60">({catProducts.length})</span>
+                          {cat.icon} {cat.label} <span className="ml-1 opacity-60">({catProducts.length})</span>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                          {catProducts.map(product => (
-                            <div
-                              key={product._id}
-                              className="bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-lg hover:border-[#1e40af]/30 transition-all group"
-                            >
-                              <div className="w-12 h-12 rounded-xl bg-[#1e40af]/10 flex items-center justify-center mb-4 group-hover:bg-[#1e40af]/20 transition-colors">
-                                <BookOpen className="w-6 h-6 text-[#1e40af]" />
-                              </div>
-                              <h3 className="text-lg font-bold text-[#0f172a] mb-2">{product.name}</h3>
-                              <p className="text-slate-500 text-sm mb-4 leading-relaxed">{product.description}</p>
-                              <div className="flex items-center justify-between">
-                                <span className="text-2xl font-bold text-[#1e40af]">₹{product.price}</span>
-                                <button
-                                  onClick={() => handleProceedToCheckout(product)}
-                                  className="flex items-center gap-2 bg-[#0f172a] hover:bg-[#1e40af] text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-colors"
-                                >
-                                  <ShoppingCart className="w-4 h-4" /> Buy Now
-                                </button>
-                              </div>
-                            </div>
-                          ))}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                          {catProducts.map(product => <ProductCard key={product._id} product={product} />)}
                         </div>
                       </div>
                     );
                   })}
                 </div>
-              );
-            })()
-          )}
+              </div>
+            );
+          })()}
         </div>
       </section>
 
