@@ -5,6 +5,7 @@ import NotesOrder from '@/lib/models/NotesOrder';
 import NotesProduct, { INotesProduct } from '@/lib/models/NotesProduct';
 import { grantDriveAccess, permissionExists, driveFolderUrl } from '@/lib/googleDrive';
 import { sendNotesAccessEmail } from '@/lib/email';
+import { sendOwnerWhatsApp } from '@/lib/whatsapp';
 
 async function grantAccessWithRetry(folderId: string, googleEmail: string, retries = 3): Promise<string> {
   for (let i = 0; i < retries; i++) {
@@ -84,8 +85,11 @@ export async function POST(req: NextRequest) {
     order.drivePermissionId = permissionId;
     await order.save();
 
-    // 7. Send email
+    // 7. Send email + WhatsApp owner alert
     if (accessStatus === 'granted') {
+      const folderUrl = driveFolderUrl(product.googleDriveFolderId);
+
+      // Email to student (free via AWS SES / Resend)
       try {
         await sendNotesAccessEmail({
           studentName: order.studentName,
@@ -93,10 +97,25 @@ export async function POST(req: NextRequest) {
           googleEmail: order.googleEmail,
           productName: product.name,
           razorpayPaymentId,
-          driveFolderUrl: driveFolderUrl(product.googleDriveFolderId),
+          driveFolderUrl: folderUrl,
         });
       } catch (emailErr) {
         console.error('[Email send failed]', emailErr);
+      }
+
+      // WhatsApp alert to owner only
+      try {
+        await sendOwnerWhatsApp({
+          studentName: order.studentName,
+          studentEmail: order.studentEmail,
+          mobileNumber: order.mobileNumber,
+          productName: product.name,
+          price: product.price,
+          googleEmail: order.googleEmail,
+          razorpayPaymentId,
+        });
+      } catch (waErr) {
+        console.error('[WhatsApp owner alert failed]', waErr);
       }
     }
 
