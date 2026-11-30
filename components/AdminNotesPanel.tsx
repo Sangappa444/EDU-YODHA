@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   BookOpen, Plus, Edit2, Trash2, RefreshCw, CheckCircle2,
-  XCircle, AlertCircle, Eye, ExternalLink, Search, Download
+  XCircle, AlertCircle, Eye, ExternalLink, Search, Download, Copy, Check
 } from 'lucide-react';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -67,6 +67,7 @@ export default function AdminNotesPanel() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [actionLoading, setActionLoading] = useState<string>('');
+  const [copiedId, setCopiedId] = useState<string>('');
 
   // Product form
   const [showForm, setShowForm] = useState(false);
@@ -283,9 +284,22 @@ export default function AdminNotesPanel() {
                       </td>
                       <td className="px-5 py-4 text-slate-700">₹{p.price}</td>
                       <td className="px-5 py-4 font-mono text-xs text-slate-500">
-                        <a href={`https://drive.google.com/drive/folders/${p.googleDriveFolderId}`} target="_blank" rel="noopener noreferrer" className="text-[#1e40af] hover:underline flex items-center gap-1">
-                          {p.googleDriveFolderId.slice(0, 20)}… <ExternalLink className="w-3 h-3" />
-                        </a>
+                        <div className="flex items-center gap-2">
+                          <a href={`https://drive.google.com/drive/folders/${p.googleDriveFolderId}`} target="_blank" rel="noopener noreferrer" className="text-[#1e40af] hover:underline flex items-center gap-1">
+                            {p.googleDriveFolderId.slice(0, 16)}… <ExternalLink className="w-3 h-3" />
+                          </a>
+                          <button
+                            onClick={() => {
+                              navigator.clipboard.writeText(`https://drive.google.com/drive/folders/${p.googleDriveFolderId}`);
+                              setCopiedId(p._id);
+                              setTimeout(() => setCopiedId(''), 2000);
+                            }}
+                            title="Copy shareable link"
+                            className={`flex items-center gap-1 text-xs px-2 py-1 rounded-lg border transition-all ${copiedId === p._id ? 'bg-green-50 border-green-300 text-green-600' : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100'}`}
+                          >
+                            {copiedId === p._id ? <><Check className="w-3 h-3" /> Copied!</> : <><Copy className="w-3 h-3" /> Copy Link</>}
+                          </button>
+                        </div>
                       </td>
                       <td className="px-5 py-4">
                         <StatusBadge status={p.isActive ? 'paid' : 'pending'} />
