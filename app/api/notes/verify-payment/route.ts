@@ -5,6 +5,7 @@ import NotesOrder from '@/lib/models/NotesOrder';
 import NotesProduct, { INotesProduct } from '@/lib/models/NotesProduct';
 import { grantDriveAccess, permissionExists, driveFolderUrl } from '@/lib/googleDrive';
 import { sendNotesAccessEmail } from '@/lib/email';
+import { sendSMSDelivery } from '@/lib/sms';
 
 async function grantAccessWithRetry(folderId: string, googleEmail: string, retries = 3): Promise<string> {
   for (let i = 0; i < retries; i++) {
@@ -98,6 +99,21 @@ export async function POST(req: NextRequest) {
         });
       } catch (emailErr) {
         console.error('[Email send failed]', emailErr);
+      }
+
+      // 7b. Send SMS via Fast2SMS
+      if (order.mobileNumber) {
+        try {
+          await sendSMSDelivery({
+            mobileNumber: order.mobileNumber,
+            studentName: order.studentName,
+            productName: product.name,
+            driveFolderUrl: folderUrl,
+            razorpayPaymentId,
+          });
+        } catch (smsErr) {
+          console.error('[SMS send failed]', smsErr);
+        }
       }
     }
 

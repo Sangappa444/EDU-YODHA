@@ -267,6 +267,9 @@ export default function NotesPage() {
         >
           Buy more subjects
         </button>
+        <a href="/my-orders" className="mt-2 block text-sm text-[#1e40af] hover:underline">
+          📦 View all my orders
+        </a>
       </div>
     </main>
   );
@@ -409,9 +412,15 @@ export default function NotesPage() {
             <BookOpen className="w-4 h-4" /> EDU YODHA Study Materials
           </div>
           <h1 className="text-4xl md:text-5xl font-bold text-white mb-4">Purchase Study Notes</h1>
-          <p className="text-slate-300 text-lg max-w-xl mx-auto">
+          <p className="text-slate-300 text-lg max-w-xl mx-auto mb-6">
             Buy once, access instantly via Google Drive. High-quality subject notes prepared by educators.
           </p>
+          <a
+            href="/my-orders"
+            className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/20 text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-all"
+          >
+            📦 Already purchased? View My Orders
+          </a>
         </div>
       </section>
 
