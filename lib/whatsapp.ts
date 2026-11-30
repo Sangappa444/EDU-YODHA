@@ -1,72 +1,18 @@
 /**
- * WhatsApp notification utility using Twilio.
+ * WhatsApp owner alert using CallMeBot (100% FREE, no credit card).
  *
- * Required env vars:
- *   TWILIO_ACCOUNT_SID   – From Twilio Console
- *   TWILIO_AUTH_TOKEN    – From Twilio Console
- *   TWILIO_WHATSAPP_FROM – e.g. whatsapp:+14155238886 (sandbox) or your approved number
- *   OWNER_WHATSAPP       – Owner's WhatsApp number e.g. +919876543210 (gets order alerts)
+ * Setup (one-time, takes 2 minutes):
+ *   1. Save +34 644 86 20 85 in your WhatsApp contacts as "CallMeBot"
+ *   2. Send this exact message to that number on WhatsApp:
+ *        I allow callmebot to send me messages
+ *   3. You'll receive your API key in reply (e.g. 1234567)
+ *   4. Add to .env.local:
+ *        CALLMEBOT_API_KEY=1234567
+ *        OWNER_WHATSAPP=917353129776   (91 + your 10-digit number, no +)
  *
- * Optional (for student messages):
- *   Student's mobileNumber is passed in – if missing, student message is skipped.
- *
- * NOTE: In Twilio Sandbox mode, the student must first send "join <sandbox-word>"
- * to the sandbox number to opt-in before receiving messages.
- * In production (approved number + template), no opt-in is needed.
+ * That's it — unlimited free WhatsApp messages to your number!
  */
 
-import twilio from 'twilio';
-
-function getClient() {
-  const sid = process.env.TWILIO_ACCOUNT_SID;
-  const token = process.env.TWILIO_AUTH_TOKEN;
-  if (!sid || !token) throw new Error('Missing TWILIO_ACCOUNT_SID or TWILIO_AUTH_TOKEN');
-  return twilio(sid, token);
-}
-
-function formatPhone(phone: string): string {
-  // Ensure it starts with + and country code
-  const digits = phone.replace(/\D/g, '');
-  if (digits.startsWith('91') && digits.length === 12) return `+${digits}`;
-  if (digits.length === 10) return `+91${digits}`; // India default
-  return `+${digits}`;
-}
-
-/** Send WhatsApp message to the student after purchase */
-export async function sendStudentWhatsApp(params: {
-  mobileNumber: string;
-  studentName: string;
-  productName: string;
-  driveFolderUrl: string;
-  googleEmail: string;
-  razorpayPaymentId: string;
-}) {
-  const from = process.env.TWILIO_WHATSAPP_FROM;
-  if (!from || !params.mobileNumber?.trim()) return; // skip gracefully
-
-  const to = `whatsapp:${formatPhone(params.mobileNumber)}`;
-  const body = `✅ *EDU YODHA – Purchase Confirmed!* 🎓
-
-Hi *${params.studentName}*! Your study material is ready.
-
-📚 *${params.productName}*
-
-📂 *Open your notes:*
-${params.driveFolderUrl}
-
-🔑 Use Google account: ${params.googleEmail}
-
-🧾 Payment ID: ${params.razorpayPaymentId}
-
-Need help? Email us: eduyodha1@gmail.com
-
-*EDU YODHA LLP* | eduyodha.com 🇮🇳`;
-
-  const client = getClient();
-  await client.messages.create({ from, to, body });
-}
-
-/** Send WhatsApp alert to the owner when a new order is placed */
 export async function sendOwnerWhatsApp(params: {
   studentName: string;
   studentEmail: string;
@@ -76,23 +22,26 @@ export async function sendOwnerWhatsApp(params: {
   googleEmail: string;
   razorpayPaymentId: string;
 }) {
-  const from = process.env.TWILIO_WHATSAPP_FROM;
-  const ownerPhone = process.env.OWNER_WHATSAPP;
-  if (!from || !ownerPhone) return; // skip gracefully
+  const apiKey = process.env.CALLMEBOT_API_KEY;
+  const phone = process.env.OWNER_WHATSAPP; // e.g. 917353129776
 
-  const to = `whatsapp:${formatPhone(ownerPhone)}`;
-  const body = `🛍️ *New EDU YODHA Sale!* 💰
+  if (!apiKey || !phone) return; // skip gracefully if not configured
 
-👤 *Student:* ${params.studentName}
-📧 Email: ${params.studentEmail}
-📱 Mobile: ${params.mobileNumber || '—'}
-📚 *Product:* ${params.productName}
-💵 *Amount:* ₹${params.price}
-🔑 Google: ${params.googleEmail}
-🧾 Payment ID: ${params.razorpayPaymentId}
+  const message =
+    `🛍️ New EDU YODHA Sale!\n` +
+    `👤 ${params.studentName}\n` +
+    `📧 ${params.studentEmail}\n` +
+    `📱 ${params.mobileNumber || '—'}\n` +
+    `📚 ${params.productName}\n` +
+    `💵 ₹${params.price}\n` +
+    `🔑 ${params.googleEmail}\n` +
+    `🧾 ${params.razorpayPaymentId}\n` +
+    `✅ Drive access granted!`;
 
-✅ Drive access granted automatically!`;
+  const url = `https://api.callmebot.com/whatsapp.php?phone=${phone}&text=${encodeURIComponent(message)}&apikey=${apiKey}`;
 
-  const client = getClient();
-  await client.messages.create({ from, to, body });
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`CallMeBot error: ${res.status} ${await res.text()}`);
+  }
 }
