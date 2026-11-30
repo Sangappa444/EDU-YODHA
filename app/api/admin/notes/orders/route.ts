@@ -5,7 +5,6 @@ import NotesOrder from '@/lib/models/NotesOrder';
 import NotesProduct, { INotesProduct } from '@/lib/models/NotesProduct';
 import { grantDriveAccess, revokeDriveAccess, permissionExists, driveFolderUrl } from '@/lib/googleDrive';
 import { sendNotesAccessEmail } from '@/lib/email';
-import { sendOwnerWhatsApp } from '@/lib/whatsapp';
 
 async function isAdmin(req: NextRequest): Promise<boolean> {
   try {
@@ -78,18 +77,6 @@ export async function PATCH(req: NextRequest) {
           driveFolderUrl: driveFolderUrl(product.googleDriveFolderId),
         });
       } catch { /* email failure non-critical */ }
-
-      try {
-        await sendOwnerWhatsApp({
-          studentName: order.studentName,
-          studentEmail: order.studentEmail,
-          mobileNumber: order.mobileNumber,
-          productName: product.name,
-          price: product.price,
-          googleEmail: order.googleEmail,
-          razorpayPaymentId: order.razorpayPaymentId,
-        });
-      } catch { /* whatsapp failure non-critical */ }
 
       return NextResponse.json({ success: true, accessStatus: 'granted' });
     } catch (err) {
