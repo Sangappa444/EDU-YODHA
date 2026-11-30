@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
   if (!(await isAdmin(req))) return unauthorized();
   await connectDB();
   const body = await req.json() as {
-    name: string; description?: string; price: number; googleDriveFolderId: string; isActive?: boolean;
+    name: string; description?: string; price: number; googleDriveFolderId: string; isActive?: boolean; category?: string;
   };
   body.googleDriveFolderId = sanitizeFolderId(body.googleDriveFolderId);
   const product = await NotesProduct.create(body);

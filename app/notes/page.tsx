@@ -1,13 +1,14 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { BookOpen, ShoppingCart, CheckCircle2, AlertCircle, Loader2, ExternalLink, RefreshCw } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { BookOpen, ShoppingCart, CheckCircle2, AlertCircle, Loader2, ExternalLink, RefreshCw, GraduationCap, FileText, FolderOpen } from 'lucide-react';
 
 interface Product {
   _id: string;
   name: string;
   description: string;
   price: number;
+  category: 'engineering' | 'kea' | 'others';
 }
 
 type Step = 'browse' | 'checkout' | 'processing' | 'success' | 'pending-access' | 'error';
@@ -47,6 +48,7 @@ export default function NotesPage() {
   const [driveFolderUrl, setDriveFolderUrl] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [checkingStatus, setCheckingStatus] = useState(false);
+  const [activeCategory, setActiveCategory] = useState<'all' | 'engineering' | 'kea' | 'others'>('all');
 
   useEffect(() => {
     fetch('/api/notes/products')
@@ -411,8 +413,33 @@ export default function NotesPage() {
       {/* Products */}
       <section className="py-16 px-4">
         <div className="max-w-6xl mx-auto">
-          <h2 className="text-2xl font-bold text-[#0f172a] mb-2 text-center">Available Subjects</h2>
-          <p className="text-slate-500 text-center mb-10">Click on any subject to purchase and get instant access.</p>
+          <h2 className="text-2xl font-bold text-[#0f172a] mb-2 text-center">Available Study Materials</h2>
+          <p className="text-slate-500 text-center mb-8">Click on any subject to purchase and get instant access.</p>
+
+          {/* Category Tabs */}
+          <div className="flex flex-wrap justify-center gap-3 mb-10">
+            {[
+              { key: 'all', label: 'All Subjects', icon: <BookOpen className="w-4 h-4" /> },
+              { key: 'engineering', label: 'Engineering EDU YODHA Notes', icon: <GraduationCap className="w-4 h-4" /> },
+              { key: 'kea', label: 'KEA Exams', icon: <FileText className="w-4 h-4" /> },
+              { key: 'others', label: 'Others', icon: <FolderOpen className="w-4 h-4" /> },
+            ].map(cat => (
+              <button
+                key={cat.key}
+                onClick={() => setActiveCategory(cat.key as typeof activeCategory)}
+                className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-semibold text-sm transition-all ${
+                  activeCategory === cat.key
+                    ? 'bg-[#1e40af] text-white shadow-lg shadow-blue-200'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {cat.icon} {cat.label}
+                <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeCategory === cat.key ? 'bg-white/20' : 'bg-slate-200'}`}>
+                  {cat.key === 'all' ? products.length : products.filter(p => p.category === cat.key).length}
+                </span>
+              </button>
+            ))}
+          </div>
 
           {loadingProducts ? (
             <div className="flex items-center justify-center py-20 text-slate-400">
@@ -425,29 +452,58 @@ export default function NotesPage() {
               <p className="text-sm mt-2">Check back soon or contact us.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {products.map(product => (
-                <div
-                  key={product._id}
-                  className="bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-lg hover:border-[#1e40af]/30 transition-all group"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-[#1e40af]/10 flex items-center justify-center mb-4 group-hover:bg-[#1e40af]/20 transition-colors">
-                    <BookOpen className="w-6 h-6 text-[#1e40af]" />
-                  </div>
-                  <h3 className="text-lg font-bold text-[#0f172a] mb-2">{product.name}</h3>
-                  <p className="text-slate-500 text-sm mb-4 leading-relaxed">{product.description}</p>
-                  <div className="flex items-center justify-between">
-                    <span className="text-2xl font-bold text-[#1e40af]">₹{product.price}</span>
-                    <button
-                      onClick={() => handleProceedToCheckout(product)}
-                      className="flex items-center gap-2 bg-[#0f172a] hover:bg-[#1e40af] text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-colors"
-                    >
-                      <ShoppingCart className="w-4 h-4" /> Buy Now
-                    </button>
-                  </div>
+            (() => {
+              const categories: { key: 'engineering' | 'kea' | 'others'; label: string; icon: React.ReactNode; color: string }[] = [
+                { key: 'engineering', label: '🎓 Engineering EDU YODHA Notes', icon: <GraduationCap className="w-5 h-5" />, color: 'text-blue-700 border-blue-200 bg-blue-50' },
+                { key: 'kea', label: '📋 KEA Exams', icon: <FileText className="w-5 h-5" />, color: 'text-purple-700 border-purple-200 bg-purple-50' },
+                { key: 'others', label: '📁 Others', icon: <FolderOpen className="w-5 h-5" />, color: 'text-slate-700 border-slate-200 bg-slate-50' },
+              ];
+
+              const visibleCategories = activeCategory === 'all'
+                ? categories
+                : categories.filter(c => c.key === activeCategory);
+
+              return (
+                <div className="space-y-12">
+                  {visibleCategories.map(cat => {
+                    const catProducts = products.filter(p => (p.category ?? 'others') === cat.key);
+                    if (catProducts.length === 0) return null;
+                    return (
+                      <div key={cat.key}>
+                        {/* Section Header */}
+                        <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border font-bold text-sm mb-6 ${cat.color}`}>
+                          {cat.icon} {cat.label}
+                          <span className="ml-1 opacity-60">({catProducts.length})</span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                          {catProducts.map(product => (
+                            <div
+                              key={product._id}
+                              className="bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-lg hover:border-[#1e40af]/30 transition-all group"
+                            >
+                              <div className="w-12 h-12 rounded-xl bg-[#1e40af]/10 flex items-center justify-center mb-4 group-hover:bg-[#1e40af]/20 transition-colors">
+                                <BookOpen className="w-6 h-6 text-[#1e40af]" />
+                              </div>
+                              <h3 className="text-lg font-bold text-[#0f172a] mb-2">{product.name}</h3>
+                              <p className="text-slate-500 text-sm mb-4 leading-relaxed">{product.description}</p>
+                              <div className="flex items-center justify-between">
+                                <span className="text-2xl font-bold text-[#1e40af]">₹{product.price}</span>
+                                <button
+                                  onClick={() => handleProceedToCheckout(product)}
+                                  className="flex items-center gap-2 bg-[#0f172a] hover:bg-[#1e40af] text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-colors"
+                                >
+                                  <ShoppingCart className="w-4 h-4" /> Buy Now
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
+              );
+            })()
           )}
         </div>
       </section>

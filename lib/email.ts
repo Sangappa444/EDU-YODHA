@@ -1,15 +1,31 @@
 /**
- * Email utility using Resend.
- * Required env var: RESEND_API_KEY
- * Optional:         RESEND_FROM_EMAIL (defaults to onboarding@resend.dev for testing)
+ * Email utility using AWS SES via Nodemailer SMTP.
+ * Required env vars:
+ *   AWS_SES_SMTP_HOST     (e.g. email-smtp.ap-south-1.amazonaws.com)
+ *   AWS_SES_SMTP_PORT     (587)
+ *   AWS_SES_SMTP_USER     (SMTP username from SES SMTP credentials)
+ *   AWS_SES_SMTP_PASS     (SMTP password from SES SMTP credentials)
+ *   AWS_SES_FROM_EMAIL    (verified sender email, e.g. sangappaa92@gmail.com)
  */
 
-import { Resend } from 'resend';
+import nodemailer from 'nodemailer';
 
-function getResend() {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) throw new Error('Missing RESEND_API_KEY env var.');
-  return new Resend(apiKey);
+function getTransporter() {
+  const host = process.env.AWS_SES_SMTP_HOST || 'email-smtp.ap-south-1.amazonaws.com';
+  const port = parseInt(process.env.AWS_SES_SMTP_PORT || '587', 10);
+  const user = process.env.AWS_SES_SMTP_USER;
+  const pass = process.env.AWS_SES_SMTP_PASS;
+
+  if (!user || !pass) {
+    throw new Error('Missing AWS_SES_SMTP_USER or AWS_SES_SMTP_PASS env vars.');
+  }
+
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure: false, // STARTTLS
+    auth: { user, pass },
+  });
 }
 
 export async function sendNotesAccessEmail(params: {
@@ -20,8 +36,8 @@ export async function sendNotesAccessEmail(params: {
   razorpayPaymentId: string;
   driveFolderUrl: string;
 }) {
-  const resend = getResend();
-  const from = process.env.RESEND_FROM_EMAIL ?? 'EDU YODHA <onboarding@resend.dev>';
+  const transporter = getTransporter();
+  const from = process.env.AWS_SES_FROM_EMAIL || 'sangappaa92@gmail.com';
 
   const html = `
 <!DOCTYPE html>
@@ -86,8 +102,8 @@ export async function sendNotesAccessEmail(params: {
 </html>
   `.trim();
 
-  await resend.emails.send({
-    from,
+  await transporter.sendMail({
+    from: `EDU YODHA <${from}>`,
     to: params.studentEmail,
     subject: `✅ Your EDU YODHA Notes Are Ready — ${params.productName}`,
     html,
