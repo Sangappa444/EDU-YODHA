@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { connectDB } from '@/lib/db';
 import NotesOrder from '@/lib/models/NotesOrder';
-import NotesProduct, { INotesProduct } from '@/lib/models/NotesProduct';
 import WebhookEvent from '@/lib/models/WebhookEvent';
-import { grantDriveAccess, permissionExists, driveFolderUrl } from '@/lib/googleDrive';
-import { sendNotesAccessEmail } from '@/lib/email';
+import { fulfillNotesOrder } from '@/lib/notesFulfillment';
+
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   const rawBody = await req.text();
@@ -82,47 +82,12 @@ export async function POST(req: NextRequest) {
     order.paymentStatus = 'paid';
     await order.save();
 
-    const product = await NotesProduct.findById(order.productId).lean() as INotesProduct | null;
-    if (!product) {
-      webhookDoc.processingStatus = 'failed';
-      await webhookDoc.save();
-      return NextResponse.json({ received: true, status: 'product_not_found' });
-    }
+    const result = await fulfillNotesOrder(order, { sendNotifications: true });
 
-    try {
-      const { exists, permissionId: existingPid } = await permissionExists(
-        product.googleDriveFolderId, order.googleEmail
-      );
-      const permissionId = exists
-        ? existingPid
-        : await grantDriveAccess(product.googleDriveFolderId, order.googleEmail);
-      order.accessStatus = 'granted';
-      order.drivePermissionId = permissionId;
-    } catch (driveErr) {
-      console.error('[Webhook Drive grant failed]', driveErr);
-      order.accessStatus = 'failed';
-    }
-    await order.save();
-
-    if (order.accessStatus === 'granted') {
-      try {
-        await sendNotesAccessEmail({
-          studentName: order.studentName,
-          studentEmail: order.studentEmail,
-          googleEmail: order.googleEmail,
-          productName: product.name,
-          razorpayPaymentId: order.razorpayPaymentId,
-          driveFolderUrl: driveFolderUrl(product.googleDriveFolderId),
-        });
-      } catch (emailErr) {
-        console.error('[Webhook email failed]', emailErr);
-      }
-    }
-
-    webhookDoc.processingStatus = order.accessStatus === 'granted' ? 'processed' : 'failed';
+    webhookDoc.processingStatus = result.accessStatus === 'granted' ? 'processed' : 'failed';
     await webhookDoc.save();
 
-    return NextResponse.json({ received: true, status: order.accessStatus });
+    return NextResponse.json({ received: true, status: result.accessStatus });
   } catch (err) {
     console.error('[notes/webhook]', err);
     webhookDoc.processingStatus = 'failed';

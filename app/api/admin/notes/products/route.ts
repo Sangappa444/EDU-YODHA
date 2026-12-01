@@ -1,8 +1,8 @@
 /**
  * Admin API: Notes Products
- * GET    /api/admin/notes/products         → list all products
+ * GET    /api/admin/notes/products         → list all products + folder buyer counts
  * POST   /api/admin/notes/products         → create product
- * PATCH  /api/admin/notes/products         → update product
+ * PATCH  /api/admin/notes/products         → update product OR auto-clone a backup batch folder
  * DELETE /api/admin/notes/products?id=xxx  → delete product
  *
  * Protected by admin JWT cookie (same as existing dashboard).
@@ -11,6 +11,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
 import { connectDB } from '@/lib/db';
 import NotesProduct from '@/lib/models/NotesProduct';
+import NotesOrder from '@/lib/models/NotesOrder';
+import { cloneDriveFolder } from '@/lib/googleDrive';
 
 async function isAdmin(req: NextRequest): Promise<boolean> {
   try {
@@ -34,32 +36,106 @@ function sanitizeFolderId(input: string): string {
   return match ? match[1] : input.trim();
 }
 
+function sanitizeBackupFolders(input: unknown, primaryId?: string): string[] {
+  const list = Array.isArray(input)
+    ? input.map(String)
+    : typeof input === 'string'
+      ? input.split(/[\s,]+/)
+      : [];
+  return Array.from(
+    new Set(
+      list
+        .map(sanitizeFolderId)
+        .filter((id) => id.length > 0 && id !== primaryId)
+    )
+  );
+}
+
 export async function GET(req: NextRequest) {
   if (!(await isAdmin(req))) return unauthorized();
   await connectDB();
-  const products = await NotesProduct.find().sort({ createdAt: -1 }).lean();
-  return NextResponse.json({ success: true, products });
+
+  const [products, countsAgg] = await Promise.all([
+    NotesProduct.find().sort({ createdAt: -1 }).lean(),
+    NotesOrder.aggregate<{ _id: unknown; count: number }>([
+      { $match: { accessStatus: 'granted' } },
+      { $group: { _id: '$productId', count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const countMap: Record<string, number> = {};
+  for (const row of countsAgg) {
+    if (row._id) countMap[String(row._id)] = row.count;
+  }
+
+  const enriched = products.map((p) => ({
+    ...p,
+    grantedCount: countMap[String(p._id)] ?? 0,
+  }));
+
+  return NextResponse.json({ success: true, products: enriched });
 }
 
 export async function POST(req: NextRequest) {
   if (!(await isAdmin(req))) return unauthorized();
   await connectDB();
-  const body = await req.json() as {
-    name: string; description?: string; price: number; googleDriveFolderId: string; isActive?: boolean; category?: string;
+  const body = (await req.json()) as {
+    name: string;
+    description?: string;
+    price: number;
+    googleDriveFolderId: string;
+    backupFolderIds?: string[] | string;
+    maxUsersPerFolder?: number;
+    isActive?: boolean;
+    category?: string;
   };
-  body.googleDriveFolderId = sanitizeFolderId(body.googleDriveFolderId);
-  const product = await NotesProduct.create(body);
+  const primaryId = sanitizeFolderId(body.googleDriveFolderId);
+  const backupFolderIds = sanitizeBackupFolders(body.backupFolderIds, primaryId);
+  const maxUsersPerFolder = Math.min(550, Math.max(10, Number(body.maxUsersPerFolder) || 450));
+
+  const product = await NotesProduct.create({
+    ...body,
+    googleDriveFolderId: primaryId,
+    backupFolderIds,
+    maxUsersPerFolder,
+  });
   return NextResponse.json({ success: true, product });
 }
 
 export async function PATCH(req: NextRequest) {
   if (!(await isAdmin(req))) return unauthorized();
   await connectDB();
-  const body = await req.json() as { id: string; [key: string]: unknown };
-  const { id, ...updates } = body;
+  const body = (await req.json()) as { id: string; action?: string; [key: string]: unknown };
+  const { id, action, ...updates } = body;
+
+  if (action === 'clone_batch') {
+    const existing = await NotesProduct.findById(id);
+    if (!existing) return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
+    const batchNumber = (existing.backupFolderIds?.length ?? 0) + 2;
+    const newFolderId = await cloneDriveFolder(
+      existing.googleDriveFolderId,
+      `${existing.name} - Batch ${batchNumber}`
+    );
+    existing.backupFolderIds = Array.from(new Set([...(existing.backupFolderIds ?? []), newFolderId]));
+    await existing.save();
+    return NextResponse.json({ success: true, product: existing, newFolderId });
+  }
+
   if (typeof updates.googleDriveFolderId === 'string') {
     updates.googleDriveFolderId = sanitizeFolderId(updates.googleDriveFolderId);
   }
+  if ('backupFolderIds' in updates) {
+    const existing = await NotesProduct.findById(id).lean() as { googleDriveFolderId?: string } | null;
+    const primaryId =
+      typeof updates.googleDriveFolderId === 'string'
+        ? updates.googleDriveFolderId
+        : existing?.googleDriveFolderId;
+    updates.backupFolderIds = sanitizeBackupFolders(updates.backupFolderIds, primaryId);
+  }
+  if ('maxUsersPerFolder' in updates) {
+    updates.maxUsersPerFolder = Math.min(550, Math.max(10, Number(updates.maxUsersPerFolder) || 450));
+  }
+
   const product = await NotesProduct.findByIdAndUpdate(id, updates, { new: true });
   return NextResponse.json({ success: true, product });
 }

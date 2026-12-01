@@ -1,6 +1,7 @@
 /**
  * Google Drive API utility
- * Uses OAuth2 (refresh token) to grant/revoke viewer-only (no download) access.
+ * Uses OAuth2 (refresh token) to grant/revoke viewer-only (no download) access
+ * and automatically clone folders into fresh batches when capacity is reached.
  * Operates as the Drive owner (sangappaa92@gmail.com) via their OAuth2 credentials.
  *
  * Required env vars:
@@ -9,9 +10,11 @@
  *   GOOGLE_REFRESH_TOKEN
  */
 
-import { google } from 'googleapis';
+import { google, drive_v3 } from 'googleapis';
 
-function getDriveClient() {
+const FOLDER_MIME = 'application/vnd.google-apps.folder';
+
+function getDriveClient(): drive_v3.Drive {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   const refreshToken = process.env.GOOGLE_REFRESH_TOKEN;
@@ -27,16 +30,15 @@ function getDriveClient() {
 }
 
 /**
- * Restrict the folder so viewers CANNOT download, print, or copy.
+ * Restrict the folder/file so viewers CANNOT download, print, or copy.
  * Call this once per folder (safe to call multiple times — idempotent).
  */
-async function restrictFolderDownload(folderId: string): Promise<void> {
-  const drive = getDriveClient();
+async function restrictDownload(drive: drive_v3.Drive, fileId: string): Promise<void> {
   try {
     await drive.files.update({
-      fileId: folderId,
+      fileId,
       requestBody: {
-        copyRequiresWriterPermission: true, // blocks download/copy for viewers
+        copyRequiresWriterPermission: true,
       },
       fields: 'id,copyRequiresWriterPermission',
     });
@@ -57,7 +59,7 @@ export async function grantDriveAccess(
   const drive = getDriveClient();
 
   // 1. Enforce view-only restriction on the folder first
-  await restrictFolderDownload(folderId);
+  await restrictDownload(drive, folderId);
 
   // 2. Grant reader (viewer) permission
   const res = await drive.permissions.create({
@@ -65,7 +67,7 @@ export async function grantDriveAccess(
     sendNotificationEmail: true,
     requestBody: {
       type: 'user',
-      role: 'reader',       // view-only
+      role: 'reader', // view-only
       emailAddress: studentGoogleEmail,
     },
     fields: 'id',
@@ -85,23 +87,145 @@ export async function revokeDriveAccess(
   await drive.permissions.delete({ fileId: folderId, permissionId });
 }
 
-/** Check whether a permission already exists (idempotency guard). */
+/**
+ * Check whether a permission already exists (idempotency guard).
+ * Paginates across all permissions (handles >100 buyers per folder).
+ */
 export async function permissionExists(
   folderId: string,
   studentGoogleEmail: string
 ): Promise<{ exists: boolean; permissionId: string }> {
   const drive = getDriveClient();
-  const res = await drive.permissions.list({
-    fileId: folderId,
-    fields: 'permissions(id,emailAddress,role)',
+  const targetEmail = studentGoogleEmail.trim().toLowerCase();
+  let pageToken: string | undefined;
+
+  do {
+    const res = await drive.permissions.list({
+      fileId: folderId,
+      pageSize: 100,
+      pageToken,
+      fields: 'nextPageToken,permissions(id,emailAddress,role)',
+    });
+
+    const match = (res.data.permissions ?? []).find(
+      (p) => p.emailAddress?.toLowerCase() === targetEmail
+    );
+    if (match?.id) return { exists: true, permissionId: match.id };
+
+    pageToken = res.data.nextPageToken ?? undefined;
+  } while (pageToken);
+
+  return { exists: false, permissionId: '' };
+}
+
+/**
+ * Copy all files and subfolders from sourceFolderId into destinationFolderId,
+ * preserving view-only download restriction on every copied item.
+ */
+async function copyFolderContents(
+  drive: drive_v3.Drive,
+  sourceFolderId: string,
+  destinationFolderId: string
+): Promise<void> {
+  let pageToken: string | undefined;
+
+  do {
+    const listRes = await drive.files.list({
+      q: `'${sourceFolderId}' in parents and trashed = false`,
+      pageSize: 100,
+      pageToken,
+      fields: 'nextPageToken,files(id,name,mimeType)',
+    });
+
+    const files = (listRes.data.files ?? []).filter((f) => f.id && f.name);
+    const subfolders = files.filter((f) => f.mimeType === FOLDER_MIME);
+    const regularFiles = files.filter(
+      (f) => f.mimeType !== FOLDER_MIME && f.mimeType !== 'application/vnd.google-apps.shortcut'
+    );
+
+    // Copy regular files in parallel batches of 8 for fast serverless execution
+    const CONCURRENCY = 8;
+    for (let i = 0; i < regularFiles.length; i += CONCURRENCY) {
+      const batch = regularFiles.slice(i, i + CONCURRENCY);
+      await Promise.all(
+        batch.map((file) =>
+          drive.files.copy({
+            fileId: file.id!,
+            requestBody: {
+              name: file.name!,
+              parents: [destinationFolderId],
+              copyRequiresWriterPermission: true,
+            },
+            fields: 'id',
+          })
+        )
+      );
+    }
+
+    for (const folder of subfolders) {
+      const subRes = await drive.files.create({
+        requestBody: {
+          name: folder.name!,
+          mimeType: FOLDER_MIME,
+          parents: [destinationFolderId],
+          copyRequiresWriterPermission: true,
+        },
+        fields: 'id',
+      });
+      if (subRes.data.id) {
+        await copyFolderContents(drive, folder.id!, subRes.data.id);
+      }
+    }
+
+    pageToken = listRes.data.nextPageToken ?? undefined;
+  } while (pageToken);
+}
+
+/**
+ * Create a clean duplicate batch folder in Google Drive containing copies
+ * of all files/subfolders from sourceFolderId (with no existing buyer permissions).
+ */
+export async function cloneDriveFolder(
+  sourceFolderId: string,
+  newFolderName: string
+): Promise<string> {
+  const drive = getDriveClient();
+
+  // Place the clone next to the source folder if it has a parent
+  const srcMeta = await drive.files.get({
+    fileId: sourceFolderId,
+    fields: 'id,name,parents',
   });
 
-  const match = (res.data.permissions ?? []).find(
-    (p) => p.emailAddress?.toLowerCase() === studentGoogleEmail.toLowerCase()
-  );
+  const newFolderRes = await drive.files.create({
+    requestBody: {
+      name: newFolderName,
+      mimeType: FOLDER_MIME,
+      parents: srcMeta.data.parents?.length ? srcMeta.data.parents : undefined,
+      copyRequiresWriterPermission: true,
+    },
+    fields: 'id',
+  });
 
-  if (match?.id) return { exists: true, permissionId: match.id };
-  return { exists: false, permissionId: '' };
+  const newFolderId = newFolderRes.data.id;
+  if (!newFolderId) {
+    throw new Error('Failed to create backup Drive folder.');
+  }
+
+  await copyFolderContents(drive, sourceFolderId, newFolderId);
+  return newFolderId;
+}
+
+/** Detect Google Drive sharing quota / per-folder capacity errors. */
+export function isFolderCapacityError(err: unknown): boolean {
+  const msg = String(err).toLowerCase();
+  return (
+    msg.includes('sharing quota') ||
+    msg.includes('share limit') ||
+    msg.includes('too many') ||
+    msg.includes('teamdrive') ||
+    msg.includes('permission') && msg.includes('limit')
+  );
 }
 
 /** Build a human-visible Drive folder URL from its ID. */

@@ -7,6 +7,8 @@ export interface INotesProduct extends Document {
   description: string;
   price: number; // INR
   googleDriveFolderId: string;
+  backupFolderIds: string[];
+  maxUsersPerFolder: number;
   isActive: boolean;
   category: NotesCategory;
   createdAt: Date;
@@ -17,6 +19,8 @@ const NotesProductSchema = new Schema<INotesProduct>({
   description: { type: String, default: '' },
   price: { type: Number, required: true, min: 1 },
   googleDriveFolderId: { type: String, required: true, trim: true },
+  backupFolderIds: { type: [String], default: [] },
+  maxUsersPerFolder: { type: Number, default: 450, min: 10, max: 550 },
   isActive: { type: Boolean, default: true },
   category: { type: String, enum: ['engineering', 'kea', 'others'], default: 'others' },
   createdAt: { type: Date, default: Date.now },

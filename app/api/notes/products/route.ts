@@ -1,6 +1,7 @@
 /**
- * POST /api/notes/products
+ * GET /api/notes/products
  * Returns all active notes products (public — price shown to student).
+ * Cached at Vercel Edge CDN for 60s to handle 10k+ daily exam-time visitors without hitting MongoDB on every request.
  */
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
@@ -12,5 +13,13 @@ export async function GET() {
     .select('name description price category createdAt')
     .sort({ createdAt: -1 })
     .lean();
-  return NextResponse.json({ success: true, products });
+
+  return NextResponse.json(
+    { success: true, products },
+    {
+      headers: {
+        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+      },
+    }
+  );
 }

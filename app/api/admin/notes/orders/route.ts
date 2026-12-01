@@ -3,8 +3,8 @@ import { jwtVerify } from 'jose';
 import { connectDB } from '@/lib/db';
 import NotesOrder from '@/lib/models/NotesOrder';
 import NotesProduct, { INotesProduct } from '@/lib/models/NotesProduct';
-import { grantDriveAccess, revokeDriveAccess, permissionExists, driveFolderUrl } from '@/lib/googleDrive';
-import { sendNotesAccessEmail } from '@/lib/email';
+import { revokeDriveAccess } from '@/lib/googleDrive';
+import { fulfillNotesOrder } from '@/lib/notesFulfillment';
 
 async function isAdmin(req: NextRequest): Promise<boolean> {
   try {
@@ -13,7 +13,9 @@ async function isAdmin(req: NextRequest): Promise<boolean> {
     const secret = new TextEncoder().encode(process.env.JWT_SECRET || 'eduyodha-fallback-secret');
     await jwtVerify(token, secret);
     return true;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 export async function GET(req: NextRequest) {
@@ -43,13 +45,13 @@ export async function PATCH(req: NextRequest) {
   if (!(await isAdmin(req))) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
   await connectDB();
 
-  const body = await req.json() as { orderId: string; action: 'retry' | 'revoke' };
+  const body = (await req.json()) as { orderId: string; action: 'retry' | 'revoke' };
   const { orderId, action } = body;
 
   const order = await NotesOrder.findById(orderId);
   if (!order) return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
 
-  const product = await NotesProduct.findById(order.productId).lean() as INotesProduct | null;
+  const product = (await NotesProduct.findById(order.productId).lean()) as INotesProduct | null;
   if (!product) return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
 
   if (action === 'retry') {
@@ -57,28 +59,11 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Payment not confirmed for this order.' }, { status: 400 });
     }
     try {
-      const { exists, permissionId: existingPid } = await permissionExists(
-        product.googleDriveFolderId, order.googleEmail
-      );
-      const permissionId = exists
-        ? existingPid
-        : await grantDriveAccess(product.googleDriveFolderId, order.googleEmail);
-      order.accessStatus = 'granted';
-      order.drivePermissionId = permissionId;
-      await order.save();
-
-      try {
-        await sendNotesAccessEmail({
-          studentName: order.studentName,
-          studentEmail: order.studentEmail,
-          googleEmail: order.googleEmail,
-          productName: product.name,
-          razorpayPaymentId: order.razorpayPaymentId,
-          driveFolderUrl: driveFolderUrl(product.googleDriveFolderId),
-        });
-      } catch { /* email failure non-critical */ }
-
-      return NextResponse.json({ success: true, accessStatus: 'granted' });
+      const result = await fulfillNotesOrder(order, { sendNotifications: true });
+      if (result.accessStatus === 'granted') {
+        return NextResponse.json({ success: true, accessStatus: 'granted', driveFolderId: result.driveFolderId });
+      }
+      return NextResponse.json({ error: 'Drive access grant failed.', details: result.error }, { status: 500 });
     } catch (err) {
       order.accessStatus = 'failed';
       await order.save();
@@ -91,8 +76,9 @@ export async function PATCH(req: NextRequest) {
     if (order.accessStatus !== 'granted' || !order.drivePermissionId) {
       return NextResponse.json({ error: 'No active Drive permission to revoke.' }, { status: 400 });
     }
+    const targetFolderId = order.driveFolderId || product.googleDriveFolderId;
     try {
-      await revokeDriveAccess(product.googleDriveFolderId, order.drivePermissionId);
+      await revokeDriveAccess(targetFolderId, order.drivePermissionId);
       order.accessStatus = 'revoked';
       order.drivePermissionId = '';
       await order.save();

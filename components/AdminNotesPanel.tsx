@@ -16,6 +16,9 @@ interface Product {
   description: string;
   price: number;
   googleDriveFolderId: string;
+  backupFolderIds?: string[];
+  maxUsersPerFolder?: number;
+  grantedCount?: number;
   isActive: boolean;
   category: NotesCategory;
 }
@@ -38,6 +41,7 @@ interface Order {
   paymentStatus: 'pending' | 'paid' | 'failed';
   accessStatus: 'pending' | 'granted' | 'failed' | 'revoked';
   drivePermissionId: string;
+  driveFolderId?: string;
   createdAt: string;
 }
 
@@ -72,7 +76,16 @@ export default function AdminNotesPanel() {
   // Product form
   const [showForm, setShowForm] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
-  const [productForm, setProductForm] = useState({ name: '', description: '', price: '', googleDriveFolderId: '', isActive: true, category: 'others' as NotesCategory });
+  const [productForm, setProductForm] = useState({
+    name: '',
+    description: '',
+    price: '',
+    googleDriveFolderId: '',
+    backupFolderIds: '',
+    maxUsersPerFolder: '450',
+    isActive: true,
+    category: 'others' as NotesCategory,
+  });
   const [productFormError, setProductFormError] = useState('');
 
   // Order detail modal
@@ -116,6 +129,8 @@ export default function AdminNotesPanel() {
     const payload = {
       ...productForm,
       price: Number(productForm.price),
+      maxUsersPerFolder: Number(productForm.maxUsersPerFolder) || 450,
+      backupFolderIds: productForm.backupFolderIds,
       id: editingProduct?._id,
     };
     const method = editingProduct ? 'PATCH' : 'POST';
@@ -126,8 +141,25 @@ export default function AdminNotesPanel() {
     });
     setShowForm(false);
     setEditingProduct(null);
-    setProductForm({ name: '', description: '', price: '', googleDriveFolderId: '', isActive: true, category: 'others' });
+    setProductForm({ name: '', description: '', price: '', googleDriveFolderId: '', backupFolderIds: '', maxUsersPerFolder: '450', isActive: true, category: 'others' });
     await fetchProducts();
+  }
+
+  async function cloneBatchFolder(product: Product) {
+    if (!confirm(`Create a duplicate backup Drive folder for "${product.name}"?`)) return;
+    setActionLoading(product._id + 'clone');
+    try {
+      const res = await fetch('/api/admin/notes/products', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: product._id, action: 'clone_batch' }),
+      });
+      const d = await res.json() as { success: boolean; error?: string };
+      if (!d.success) alert(d.error ?? 'Failed to clone Drive folder.');
+      await fetchProducts();
+    } finally {
+      setActionLoading('');
+    }
   }
 
   async function deleteProduct(id: string) {
@@ -236,7 +268,7 @@ export default function AdminNotesPanel() {
             )}
             {tab === 'products' && (
               <button
-                onClick={() => { setShowForm(true); setEditingProduct(null); setProductForm({ name: '', description: '', price: '', googleDriveFolderId: '', isActive: true, category: 'others' }); }}
+                onClick={() => { setShowForm(true); setEditingProduct(null); setProductForm({ name: '', description: '', price: '', googleDriveFolderId: '', backupFolderIds: '', maxUsersPerFolder: '450', isActive: true, category: 'others' }); }}
                 className="flex items-center gap-2 bg-[#1e40af] text-white px-4 py-2 rounded-lg text-sm font-semibold"
               >
                 <Plus className="w-4 h-4" /> Add Product
@@ -264,13 +296,17 @@ export default function AdminNotesPanel() {
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 border-b border-slate-200">
                   <tr>
-                    {['Name', 'Category', 'Price', 'Drive Folder ID', 'Status', 'Actions'].map(h => (
+                    {['Name', 'Category', 'Price', 'Drive Folder & Batches', 'Status', 'Actions'].map(h => (
                       <th key={h} className="text-left px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {products.map(p => (
+                  {products.map(p => {
+                    const batchCount = 1 + (p.backupFolderIds?.length ?? 0);
+                    const maxUsers = p.maxUsersPerFolder || 450;
+                    const grantedCount = p.grantedCount ?? 0;
+                    return (
                     <tr key={p._id} className="hover:bg-slate-50">
                       <td className="px-5 py-4 font-semibold text-[#0f172a]">{p.name}</td>
                       <td className="px-5 py-4">
@@ -300,6 +336,9 @@ export default function AdminNotesPanel() {
                             {copiedId === p._id ? <><Check className="w-3 h-3" /> Copied!</> : <><Copy className="w-3 h-3" /> Copy Link</>}
                           </button>
                         </div>
+                        <p className="font-sans text-[11px] text-slate-400 mt-1">
+                          {grantedCount} granted · {batchCount} folder{batchCount > 1 ? 's' : ''} ({batchCount * maxUsers} cap, auto-clones)
+                        </p>
                       </td>
                       <td className="px-5 py-4">
                         <StatusBadge status={p.isActive ? 'paid' : 'pending'} />
@@ -308,10 +347,31 @@ export default function AdminNotesPanel() {
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-2">
                           <button
-                            onClick={() => { setEditingProduct(p); setProductForm({ name: p.name, description: p.description, price: String(p.price), googleDriveFolderId: p.googleDriveFolderId, isActive: p.isActive, category: p.category ?? 'others' }); setShowForm(true); }}
+                            onClick={() => {
+                              setEditingProduct(p);
+                              setProductForm({
+                                name: p.name,
+                                description: p.description,
+                                price: String(p.price),
+                                googleDriveFolderId: p.googleDriveFolderId,
+                                backupFolderIds: (p.backupFolderIds ?? []).join(', '),
+                                maxUsersPerFolder: String(p.maxUsersPerFolder || 450),
+                                isActive: p.isActive,
+                                category: p.category ?? 'others',
+                              });
+                              setShowForm(true);
+                            }}
                             className="text-[#1e40af] hover:underline text-xs flex items-center gap-1"
                           >
                             <Edit2 className="w-3.5 h-3.5" /> Edit
+                          </button>
+                          <button
+                            disabled={actionLoading === p._id + 'clone'}
+                            onClick={() => cloneBatchFolder(p)}
+                            title="Clone a backup Drive folder now"
+                            className="text-emerald-600 hover:underline text-xs flex items-center gap-1 disabled:opacity-50"
+                          >
+                            <Plus className="w-3.5 h-3.5" /> {actionLoading === p._id + 'clone' ? 'Cloning…' : 'Batch'}
                           </button>
                           <button onClick={() => deleteProduct(p._id)} className="text-red-500 hover:underline text-xs flex items-center gap-1">
                             <Trash2 className="w-3.5 h-3.5" /> Delete
@@ -319,7 +379,8 @@ export default function AdminNotesPanel() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             )}
@@ -422,6 +483,33 @@ export default function AdminNotesPanel() {
                   )}
                 </div>
               ))}
+              {/* Auto-Batch / Unlimited Buyers */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-sm font-medium text-slate-700 mb-1">Backup Folder IDs (optional)</label>
+                  <input
+                    type="text"
+                    value={productForm.backupFolderIds}
+                    onChange={e => setProductForm(prev => ({ ...prev, backupFolderIds: e.target.value }))}
+                    placeholder="Comma-separated Drive Folder IDs (auto-added at 450)"
+                    className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">Max / Folder</label>
+                  <input
+                    type="number"
+                    min={10}
+                    max={550}
+                    value={productForm.maxUsersPerFolder}
+                    onChange={e => setProductForm(prev => ({ ...prev, maxUsersPerFolder: e.target.value }))}
+                    className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30"
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                ⚡ Auto-clones the Drive folder into Batch 2, Batch 3… automatically whenever a folder hits {productForm.maxUsersPerFolder || 450} buyers.
+              </p>
               {/* Category dropdown */}
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Category</label>
@@ -487,9 +575,9 @@ export default function AdminNotesPanel() {
               </div>
             </div>
 
-            {selectedOrder.accessStatus === 'granted' && selectedOrder.productId?.googleDriveFolderId && (
+            {selectedOrder.accessStatus === 'granted' && (selectedOrder.driveFolderId || selectedOrder.productId?.googleDriveFolderId) && (
               <a
-                href={`https://drive.google.com/drive/folders/${selectedOrder.productId.googleDriveFolderId}`}
+                href={`https://drive.google.com/drive/folders/${selectedOrder.driveFolderId || selectedOrder.productId.googleDriveFolderId}`}
                 target="_blank" rel="noopener noreferrer"
                 className="flex items-center gap-2 text-sm text-[#1e40af] hover:underline mb-4"
               >

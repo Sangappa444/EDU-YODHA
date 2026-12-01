@@ -11,6 +11,7 @@ export interface INotesOrder extends Document {
   paymentStatus: 'pending' | 'paid' | 'failed';
   accessStatus: 'pending' | 'granted' | 'failed' | 'revoked';
   drivePermissionId: string;
+  driveFolderId: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -27,6 +28,7 @@ const NotesOrderSchema = new Schema<INotesOrder>(
     paymentStatus: { type: String, enum: ['pending', 'paid', 'failed'], default: 'pending' },
     accessStatus: { type: String, enum: ['pending', 'granted', 'failed', 'revoked'], default: 'pending' },
     drivePermissionId: { type: String, default: '' },
+    driveFolderId: { type: String, default: '' },
   },
   { timestamps: true }
 );
@@ -34,6 +36,8 @@ const NotesOrderSchema = new Schema<INotesOrder>(
 NotesOrderSchema.index({ razorpayOrderId: 1 }, { unique: true });
 NotesOrderSchema.index({ studentEmail: 1 });
 NotesOrderSchema.index({ googleEmail: 1 });
+NotesOrderSchema.index({ productId: 1, accessStatus: 1, driveFolderId: 1 });
+NotesOrderSchema.index({ paymentStatus: 1, accessStatus: 1 });
 
 export default mongoose.models.NotesOrder ||
   mongoose.model<INotesOrder>('NotesOrder', NotesOrderSchema);

@@ -2,30 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { connectDB } from '@/lib/db';
 import NotesOrder from '@/lib/models/NotesOrder';
-import NotesProduct, { INotesProduct } from '@/lib/models/NotesProduct';
-import { grantDriveAccess, permissionExists, driveFolderUrl } from '@/lib/googleDrive';
-import { sendNotesAccessEmail } from '@/lib/email';
-import { sendSMSDelivery } from '@/lib/sms';
+import { fulfillNotesOrder } from '@/lib/notesFulfillment';
 
-async function grantAccessWithRetry(folderId: string, googleEmail: string, retries = 3): Promise<string> {
-  for (let i = 0; i < retries; i++) {
-    try {
-      const { exists, permissionId } = await permissionExists(folderId, googleEmail);
-      if (exists) return permissionId;
-      return await grantDriveAccess(folderId, googleEmail);
-    } catch (err) {
-      if (i === retries - 1) throw err;
-      await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
-    }
-  }
-  throw new Error('Drive grant failed after retries');
-}
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   try {
     await connectDB();
 
-    const body = await req.json() as {
+    const body = (await req.json()) as {
       razorpayPaymentId: string;
       razorpayOrderId: string;
       razorpaySignature: string;
@@ -50,11 +35,12 @@ export async function POST(req: NextRequest) {
 
     // Idempotency
     if (order.paymentStatus === 'paid' && order.accessStatus === 'granted') {
-      const product = await NotesProduct.findById(order.productId).lean() as INotesProduct | null;
+      const result = await fulfillNotesOrder(order, { sendNotifications: false });
       return NextResponse.json({
         success: true,
         accessStatus: 'granted',
-        driveFolderUrl: driveFolderUrl(product?.googleDriveFolderId ?? ''),
+        driveFolderUrl: result.driveFolderUrl,
+        orderId: order._id.toString(),
         message: 'Access already granted.',
       });
     }
@@ -64,67 +50,18 @@ export async function POST(req: NextRequest) {
     order.paymentStatus = 'paid';
     await order.save();
 
-    // 4. Fetch product
-    const product = await NotesProduct.findById(order.productId).lean() as INotesProduct | null;
-    if (!product) {
-      return NextResponse.json({ success: false, error: 'Product not found.' }, { status: 404 });
-    }
-
-    // 5. Grant Drive access
-    let permissionId = '';
-    let accessStatus: 'granted' | 'failed' = 'failed';
-    try {
-      permissionId = await grantAccessWithRetry(product.googleDriveFolderId, order.googleEmail);
-      accessStatus = 'granted';
-    } catch (driveErr) {
-      console.error('[Drive access grant failed]', driveErr);
-    }
-
-    // 6. Save result
-    order.accessStatus = accessStatus;
-    order.drivePermissionId = permissionId;
-    await order.save();
-
-    // 7. Send email
-    if (accessStatus === 'granted') {
-      const folderUrl = driveFolderUrl(product.googleDriveFolderId);
-      try {
-        await sendNotesAccessEmail({
-          studentName: order.studentName,
-          studentEmail: order.studentEmail,
-          googleEmail: order.googleEmail,
-          productName: product.name,
-          razorpayPaymentId,
-          driveFolderUrl: folderUrl,
-        });
-      } catch (emailErr) {
-        console.error('[Email send failed]', emailErr);
-      }
-
-      // 7b. Send SMS via Fast2SMS
-      if (order.mobileNumber) {
-        try {
-          await sendSMSDelivery({
-            mobileNumber: order.mobileNumber,
-            studentName: order.studentName,
-            productName: product.name,
-            driveFolderUrl: folderUrl,
-            razorpayPaymentId,
-          });
-        } catch (smsErr) {
-          console.error('[SMS send failed]', smsErr);
-        }
-      }
-    }
+    // 4. Fulfill Drive access (with auto-batching) + email/SMS
+    const result = await fulfillNotesOrder(order, { sendNotifications: true });
 
     return NextResponse.json({
       success: true,
-      accessStatus,
-      driveFolderUrl: accessStatus === 'granted' ? driveFolderUrl(product.googleDriveFolderId) : null,
+      accessStatus: result.accessStatus,
+      driveFolderUrl: result.driveFolderUrl,
       orderId: order._id.toString(),
-      message: accessStatus === 'granted'
-        ? 'Payment verified and Drive access granted!'
-        : 'Payment confirmed. Drive access is being processed.',
+      message:
+        result.accessStatus === 'granted'
+          ? 'Payment verified and Drive access granted!'
+          : 'Payment confirmed. Drive access is being processed.',
     });
   } catch (err) {
     console.error('[notes/verify-payment]', err);
