@@ -5,10 +5,19 @@
  *   AWS_SES_SMTP_PORT     (587)
  *   AWS_SES_SMTP_USER     (SMTP username from SES SMTP credentials)
  *   AWS_SES_SMTP_PASS     (SMTP password from SES SMTP credentials)
- *   AWS_SES_FROM_EMAIL    (verified sender email, e.g. sangappaa92@gmail.com)
+ *   AWS_SES_FROM_EMAIL    (verified sender email, e.g. sangappaa92@gmail.com or noreply@eduyodha.com)
  */
 
 import nodemailer from 'nodemailer';
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 function getTransporter() {
   const host = process.env.AWS_SES_SMTP_HOST || 'email-smtp.ap-south-1.amazonaws.com';
@@ -39,63 +48,87 @@ export async function sendNotesAccessEmail(params: {
   const transporter = getTransporter();
   const from = process.env.AWS_SES_FROM_EMAIL || 'sangappaa92@gmail.com';
 
+  const safeName = escapeHtml(params.studentName);
+  const safeProduct = escapeHtml(params.productName);
+  const safeGoogleEmail = escapeHtml(params.googleEmail);
+  const safePaymentId = escapeHtml(params.razorpayPaymentId);
+
   const html = `
 <!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="font-family:Arial,sans-serif;background:#f8fafc;margin:0;padding:0;">
-  <div style="max-width:600px;margin:40px auto;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
+  <div style="max-width:600px;margin:32px auto;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);border:1px solid #e2e8f0;">
     <!-- Header -->
-    <div style="background:#0f172a;padding:32px 40px;">
-      <h1 style="color:#ffffff;font-size:22px;margin:0;">EDU YODHA LLP</h1>
-      <p style="color:#94a3b8;margin:4px 0 0;font-size:14px;">Your Notes Are Ready!</p>
+    <div style="background:linear-gradient(135deg,#0f172a 0%,#1e40af 100%);padding:32px 36px;text-align:center;">
+      <a href="https://www.eduyodha.com" style="color:#ffffff;font-size:22px;font-weight:800;text-decoration:none;letter-spacing:0.5px;">EDU YODHA</a>
+      <p style="color:#93c5fd;margin:6px 0 0;font-size:13px;">www.eduyodha.com</p>
+      <div style="margin-top:18px;background:rgba(255,255,255,0.12);border-radius:12px;padding:16px 20px;">
+        <p style="color:#ffffff;font-size:22px;font-weight:700;margin:0;">🎉 Congratulations, ${safeName}!</p>
+        <p style="color:#e0f2fe;font-size:14px;margin:8px 0 0;line-height:1.5;">
+          You have unlocked <strong>${safeProduct}</strong>
+        </p>
+      </div>
     </div>
+
     <!-- Body -->
-    <div style="padding:40px;">
-      <p style="color:#0f172a;font-size:16px;margin:0 0 16px;">Hi <strong>${params.studentName}</strong>,</p>
-      <p style="color:#475569;font-size:15px;line-height:1.6;margin:0 0 24px;">
-        Great news! Your purchase of <strong>${params.productName}</strong> is confirmed and your study materials are now accessible.
+    <div style="padding:36px;">
+      <p style="color:#334155;font-size:15px;line-height:1.7;margin:0 0 24px;">
+        Thank you for learning with <a href="https://www.eduyodha.com" style="color:#1e40af;font-weight:700;text-decoration:none;">eduyodha.com</a>! Your payment is confirmed and your study materials for <strong>${safeProduct}</strong> are ready. Best wishes for your exam preparation!
       </p>
 
       <!-- Access Box -->
-      <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:24px;margin-bottom:24px;">
-        <p style="color:#1e40af;font-weight:700;font-size:14px;margin:0 0 12px;text-transform:uppercase;letter-spacing:0.05em;">📂 Your Google Drive Access</p>
-        <p style="color:#374151;font-size:14px;margin:0 0 8px;">Open the link below using your Google account:</p>
-        <p style="color:#1e40af;font-size:14px;margin:0 0 16px;word-break:break-all;"><strong>${params.googleEmail}</strong></p>
+      <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:24px;margin-bottom:24px;text-align:center;">
+        <p style="color:#1e40af;font-weight:700;font-size:13px;margin:0 0 8px;text-transform:uppercase;letter-spacing:0.06em;">📂 Instant Google Drive Access</p>
+        <p style="color:#475569;font-size:13px;margin:0 0 14px;">
+          Sign in with Google account: <strong style="color:#0f172a;">${safeGoogleEmail}</strong>
+        </p>
         <a href="${params.driveFolderUrl}"
-           style="display:inline-block;background:#1e40af;color:#ffffff;text-decoration:none;padding:12px 28px;border-radius:8px;font-weight:700;font-size:15px;">
-          Open Study Materials →
+           style="display:inline-block;background:#1e40af;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:10px;font-weight:700;font-size:15px;">
+          Open ${safeProduct} →
         </a>
       </div>
 
       <!-- Payment Confirmation -->
       <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:20px;margin-bottom:24px;">
-        <p style="color:#15803d;font-weight:700;font-size:13px;margin:0 0 8px;text-transform:uppercase;letter-spacing:0.05em;">✅ Payment Confirmed</p>
-        <table style="width:100%;font-size:13px;color:#374151;">
-          <tr><td style="padding:4px 0;color:#6b7280;">Product</td><td style="padding:4px 0;font-weight:600;">${params.productName}</td></tr>
-          <tr><td style="padding:4px 0;color:#6b7280;">Payment ID</td><td style="padding:4px 0;font-family:monospace;">${params.razorpayPaymentId}</td></tr>
-          <tr><td style="padding:4px 0;color:#6b7280;">Google Account</td><td style="padding:4px 0;">${params.googleEmail}</td></tr>
+        <p style="color:#15803d;font-weight:700;font-size:13px;margin:0 0 10px;text-transform:uppercase;letter-spacing:0.05em;">✅ Purchase & Receipt Summary</p>
+        <table style="width:100%;font-size:13px;color:#374151;border-collapse:collapse;">
+          <tr><td style="padding:5px 0;color:#6b7280;width:36%;">Subject</td><td style="padding:5px 0;font-weight:700;color:#0f172a;">${safeProduct}</td></tr>
+          <tr><td style="padding:5px 0;color:#6b7280;">Payment ID</td><td style="padding:5px 0;font-family:monospace;">${safePaymentId}</td></tr>
+          <tr><td style="padding:5px 0;color:#6b7280;">Google Account</td><td style="padding:5px 0;">${safeGoogleEmail}</td></tr>
+          <tr><td style="padding:5px 0;color:#6b7280;">Order Backup</td><td style="padding:5px 0;"><a href="https://www.eduyodha.com/my-orders" style="color:#1e40af;font-weight:600;text-decoration:none;">www.eduyodha.com/my-orders</a></td></tr>
         </table>
       </div>
 
       <!-- Instructions -->
-      <div style="background:#fafafa;border-radius:12px;padding:20px;margin-bottom:24px;">
-        <p style="color:#0f172a;font-weight:700;font-size:14px;margin:0 0 12px;">📋 How to Access Your Notes</p>
-        <ol style="color:#475569;font-size:14px;line-height:1.8;margin:0;padding-left:20px;">
-          <li>Click the "Open Study Materials" button above.</li>
-          <li>Sign in to Google with <strong>${params.googleEmail}</strong>.</li>
-          <li>You will see all your purchased study materials.</li>
-          <li>You can view and read the notes from Google Drive (download is restricted).</li>
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:20px;margin-bottom:24px;">
+        <p style="color:#0f172a;font-weight:700;font-size:14px;margin:0 0 10px;">📋 How to Open Your Notes</p>
+        <ol style="color:#475569;font-size:13px;line-height:1.8;margin:0;padding-left:18px;">
+          <li>Click the <strong>Open</strong> button above to launch Google Drive.</li>
+          <li>Sign in with <strong>${safeGoogleEmail}</strong>.</li>
+          <li>Read your notes anytime (view-only mode; download is restricted).</li>
+          <li>Lost this email later? Visit <a href="https://www.eduyodha.com/my-orders" style="color:#1e40af;font-weight:600;">eduyodha.com/my-orders</a> anytime to get your link &amp; receipt.</li>
         </ol>
       </div>
 
-      <p style="color:#94a3b8;font-size:13px;text-align:center;margin:0;">
-        Need help? Contact us at <a href="mailto:eduyodha1@gmail.com" style="color:#1e40af;">eduyodha1@gmail.com</a>
+      <!-- Explore More -->
+      <div style="text-align:center;margin-bottom:20px;">
+        <a href="https://www.eduyodha.com/notes" style="display:inline-block;border:1px solid #cbd5e1;color:#0f172a;text-decoration:none;padding:10px 20px;border-radius:8px;font-size:13px;font-weight:600;">
+          Explore More Notes on eduyodha.com →
+        </a>
+      </div>
+
+      <p style="color:#94a3b8;font-size:12px;text-align:center;margin:0;">
+        Need help? Email us at <a href="mailto:eduyodha1@gmail.com" style="color:#1e40af;">eduyodha1@gmail.com</a>
       </p>
     </div>
+
     <!-- Footer -->
-    <div style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:20px 40px;text-align:center;">
-      <p style="color:#94a3b8;font-size:12px;margin:0;">© 2026 EDU YODHA LLP · Innov8, Prestige Tech Platina, Bengaluru, Karnataka, India.</p>
+    <div style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:18px 36px;text-align:center;">
+      <p style="color:#64748b;font-size:12px;margin:0 0 4px;">
+        <a href="https://www.eduyodha.com" style="color:#1e40af;font-weight:700;text-decoration:none;">www.eduyodha.com</a> · EDU YODHA LLP
+      </p>
+      <p style="color:#94a3b8;font-size:11px;margin:0;">Innov8, Prestige Tech Platina, Bengaluru, Karnataka, India.</p>
     </div>
   </div>
 </body>
@@ -103,9 +136,10 @@ export async function sendNotesAccessEmail(params: {
   `.trim();
 
   await transporter.sendMail({
-    from: `EDU YODHA <${from}>`,
+    from: `EDU YODHA (eduyodha.com) <${from}>`,
+    replyTo: 'eduyodha1@gmail.com',
     to: params.studentEmail,
-    subject: `✅ Your EDU YODHA Notes Are Ready — ${params.productName}`,
+    subject: `🎉 Congratulations! Your ${params.productName} Notes Are Ready — eduyodha.com`,
     html,
   });
 }

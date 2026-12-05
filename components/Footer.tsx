@@ -55,6 +55,7 @@ export default function Footer() {
           <div className="sm:col-span-2 lg:col-span-1">
             <Link
               href="/"
+              prefetch={false}
               className="inline-flex items-center gap-1.5 mb-4 group"
               aria-label="EDU YODHA LLP Home"
             >
@@ -125,6 +126,7 @@ export default function Footer() {
                     ) : (
                       <Link
                         href={link.href}
+                        prefetch={false}
                         className="text-sm text-slate-400 hover:text-white transition-colors duration-200"
                       >
                         {link.label}

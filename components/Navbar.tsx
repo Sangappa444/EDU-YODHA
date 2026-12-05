@@ -67,6 +67,7 @@ export default function Navbar() {
             {/* Logo */}
             <Link
               href="/"
+              prefetch={false}
               className="flex items-center gap-2 group flex-shrink-0"
               aria-label="EDU YODHA LLP Home"
             >
@@ -97,6 +98,7 @@ export default function Navbar() {
                   <Link
                     key={link.href}
                     href={link.href}
+                    prefetch={false}
                     className={cn(
                       "px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200",
                       isActive
@@ -115,6 +117,7 @@ export default function Navbar() {
               <ThemeToggle />
               <Link
                 href="/internships"
+                prefetch={false}
                 className="inline-flex items-center px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#0f172a] dark:bg-[#1e40af] hover:bg-[#1e293b] dark:hover:bg-[#1e3a8a] transition-all duration-200 shadow-sm hover:shadow-md"
               >
                 Explore Our Programs
@@ -191,6 +194,7 @@ export default function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
+                  prefetch={false}
                   className={cn(
                     "flex items-center px-3 py-3 rounded-lg text-sm font-medium transition-colors duration-200",
                     isActive
@@ -208,6 +212,7 @@ export default function Navbar() {
           <div className="px-4 py-5 border-t border-slate-100 dark:border-slate-800">
             <Link
               href="/internships"
+              prefetch={false}
               className="flex items-center justify-center w-full px-4 py-3 rounded-lg text-sm font-semibold text-white bg-[#0f172a] dark:bg-[#1e40af] hover:bg-[#1e293b] dark:hover:bg-[#1e3a8a] transition-all duration-200"
             >
               Explore Our Programs
