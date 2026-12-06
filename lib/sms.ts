@@ -46,13 +46,16 @@ export async function sendSMSDelivery(params: {
       }),
     });
 
-    const data = await response.json() as { return: boolean; message?: string[]; request_id?: string };
+    const data = await response.json() as { return: boolean; message?: string[] | string; request_id?: string };
     if (data.return) {
       console.log('[Fast2SMS] SMS sent successfully to', mobile, '| request_id:', data.request_id);
       return { success: true, requestId: data.request_id };
     } else {
-      console.error('[Fast2SMS] Failed:', data.message);
-      return { success: false, reason: data.message?.join(', ') };
+      const reason = Array.isArray(data.message)
+        ? data.message.join(', ')
+        : String(data.message ?? 'Unknown Fast2SMS error');
+      console.warn('[Fast2SMS] Skipped:', reason);
+      return { success: false, reason };
     }
   } catch (err) {
     console.error('[Fast2SMS] Error:', err);

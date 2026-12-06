@@ -12,6 +12,7 @@ export interface INotesOrder extends Document {
   accessStatus: 'pending' | 'granted' | 'failed' | 'revoked';
   drivePermissionId: string;
   driveFolderId: string;
+  lastError?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -29,6 +30,7 @@ const NotesOrderSchema = new Schema<INotesOrder>(
     accessStatus: { type: String, enum: ['pending', 'granted', 'failed', 'revoked'], default: 'pending' },
     drivePermissionId: { type: String, default: '' },
     driveFolderId: { type: String, default: '' },
+    lastError: { type: String, default: '' },
   },
   { timestamps: true }
 );

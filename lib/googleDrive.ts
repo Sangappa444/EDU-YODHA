@@ -30,26 +30,9 @@ function getDriveClient(): drive_v3.Drive {
 }
 
 /**
- * Restrict the folder/file so viewers CANNOT download, print, or copy.
- * Call this once per folder (safe to call multiple times — idempotent).
- */
-async function restrictDownload(drive: drive_v3.Drive, fileId: string): Promise<void> {
-  try {
-    await drive.files.update({
-      fileId,
-      requestBody: {
-        copyRequiresWriterPermission: true,
-      },
-      fields: 'id,copyRequiresWriterPermission',
-    });
-  } catch (err) {
-    // Non-fatal — log but don't block the permission grant
-    console.warn('[Drive] Could not set copyRequiresWriterPermission:', err);
-  }
-}
-
-/**
  * Grant VIEW-ONLY access (no download, no copy).
+ * Note: Google Drive API only supports copyRequiresWriterPermission on individual files
+ * (which is enforced during folder cloning), not on folder MIME types.
  * Returns the permission ID on success.
  */
 export async function grantDriveAccess(
@@ -58,10 +41,7 @@ export async function grantDriveAccess(
 ): Promise<string> {
   const drive = getDriveClient();
 
-  // 1. Enforce view-only restriction on the folder first
-  await restrictDownload(drive, folderId);
-
-  // 2. Grant reader (viewer) permission
+  // Grant reader (viewer) permission
   const res = await drive.permissions.create({
     fileId: folderId,
     sendNotificationEmail: true,
@@ -263,6 +243,28 @@ export function isFolderCapacityError(err: unknown): boolean {
     combined.includes('cannot share with') ||
     combined.includes('teamdrive') ||
     (combined.includes('permission') && combined.includes('limit'))
+  );
+}
+
+/** Detect permanent invalid/non-Google email errors from Google Drive so retries don't loop unnecessarily. */
+export function isPermanentEmailError(err: unknown): boolean {
+  const e = err as {
+    message?: string;
+    response?: { data?: unknown };
+  } | null;
+  const combined = [
+    String(err),
+    e?.message ?? '',
+    JSON.stringify(e?.response?.data ?? ''),
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  return (
+    combined.includes('invalid email') ||
+    combined.includes('no google account') ||
+    combined.includes('not a valid email') ||
+    combined.includes('cannot share with a non-google')
   );
 }
 

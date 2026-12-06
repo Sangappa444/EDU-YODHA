@@ -143,3 +143,30 @@ export async function sendNotesAccessEmail(params: {
     html,
   });
 }
+
+let lastAlertSentAt = 0;
+
+/**
+ * Send an operational alert email to the owner when Drive fulfillment fails
+ * for a valid paid order (throttled to at most once every 30 minutes).
+ */
+export async function sendAdminAlertEmail(params: {
+  subject: string;
+  summary: string;
+}) {
+  const now = Date.now();
+  if (now - lastAlertSentAt < 30 * 60 * 1000) return;
+
+  const transporter = getTransporter();
+  const from = process.env.AWS_SES_FROM_EMAIL || 'sangappaa92@gmail.com';
+  const to = process.env.ADMIN_ALERT_EMAIL || from;
+
+  lastAlertSentAt = now;
+
+  await transporter.sendMail({
+    from: `EDU YODHA Monitor <${from}>`,
+    to,
+    subject: `[EDU YODHA ALERT] ${params.subject}`,
+    text: `${params.summary}\n\nTimestamp: ${new Date().toISOString()}\nSite: https://www.eduyodha.com`,
+  });
+}

@@ -6,8 +6,10 @@ import {
   driveFolderUrl,
   grantDriveAccess,
   isFolderCapacityError,
+  isPermanentEmailError,
   permissionExists,
 } from '@/lib/googleDrive';
+import { isUnfixableGoogleEmail } from '@/lib/emailValidation';
 import { sendNotesAccessEmail } from '@/lib/email';
 import { sendSMSDelivery } from '@/lib/sms';
 
@@ -24,8 +26,8 @@ async function grantAccessWithRetry(
       if (exists) return permissionId;
       return await grantDriveAccess(folderId, googleEmail);
     } catch (err) {
-      // Do not keep retrying the same full folder if Drive explicitly says capacity/quota exceeded
-      if (isFolderCapacityError(err) || i === retries - 1) throw err;
+      // Do not keep retrying the same full folder or a permanent invalid-email error
+      if (isFolderCapacityError(err) || isPermanentEmailError(err) || i === retries - 1) throw err;
       await new Promise((r) => setTimeout(r, 1200 * (i + 1)));
     }
   }
@@ -165,6 +167,19 @@ export async function fulfillNotesOrder(
     };
   }
 
+  if (isUnfixableGoogleEmail(order.googleEmail)) {
+    const errText = `Invalid or non-Google Drive email (${order.googleEmail}). Student must update to a valid @gmail.com email.`;
+    order.accessStatus = 'failed';
+    order.lastError = errText;
+    await order.save();
+    return {
+      accessStatus: 'failed',
+      driveFolderId: '',
+      driveFolderUrl: null,
+      error: errText,
+    };
+  }
+
   let targetFolderId = '';
   let permissionId = '';
   let lastError: unknown;
@@ -193,6 +208,7 @@ export async function fulfillNotesOrder(
     order.accessStatus = 'granted';
     order.drivePermissionId = permissionId;
     order.driveFolderId = targetFolderId;
+    order.lastError = '';
     await order.save();
 
     const folderUrl = driveFolderUrl(targetFolderId);
@@ -233,13 +249,15 @@ export async function fulfillNotesOrder(
     };
   }
 
+  const errText = lastError ? String(lastError).slice(0, 400) : 'Drive grant failed.';
   order.accessStatus = 'failed';
+  order.lastError = errText;
   await order.save();
 
   return {
     accessStatus: 'failed',
     driveFolderId: targetFolderId,
     driveFolderUrl: null,
-    error: lastError ? String(lastError) : 'Drive grant failed.',
+    error: errText,
   };
 }

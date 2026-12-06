@@ -12,6 +12,7 @@ interface Order {
   price: number;
   category: string;
   accessStatus: string;
+  lastError?: string;
   driveFolderUrl: string | null;
   googleEmail: string;
   studentName: string;
@@ -27,6 +28,61 @@ export default function MyOrdersPage() {
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
   const [expandedReceipt, setExpandedReceipt] = useState<string | null>(null);
+  const [fixEmails, setFixEmails] = useState<Record<string, string>>({});
+  const [fixingOrderId, setFixingOrderId] = useState<string | null>(null);
+  const [fixFeedback, setFixFeedback] = useState<Record<string, string>>({});
+
+  async function handleFixGoogleEmail(order: Order) {
+    const newGoogleEmail = (fixEmails[order.orderId] ?? order.googleEmail).trim();
+    if (!newGoogleEmail) return;
+    setFixingOrderId(order.orderId);
+    setFixFeedback((prev) => ({ ...prev, [order.orderId]: '' }));
+    try {
+      const res = await fetch('/api/notes/update-google-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: order.orderId,
+          lookupEmail: email.trim(),
+          newGoogleEmail,
+        }),
+      });
+      const data = await res.json() as {
+        success: boolean;
+        accessStatus?: string;
+        driveFolderUrl?: string | null;
+        googleEmail?: string;
+        error?: string;
+      };
+      if (data.success && data.accessStatus === 'granted') {
+        setOrders((prev) =>
+          prev.map((o) =>
+            o.orderId === order.orderId
+              ? {
+                  ...o,
+                  accessStatus: 'granted',
+                  googleEmail: data.googleEmail ?? newGoogleEmail,
+                  driveFolderUrl: data.driveFolderUrl ?? o.driveFolderUrl,
+                  lastError: '',
+                }
+              : o
+          )
+        );
+      } else {
+        setFixFeedback((prev) => ({
+          ...prev,
+          [order.orderId]: data.error || 'Could not grant access yet. Check that this is a valid @gmail.com email.',
+        }));
+      }
+    } catch {
+      setFixFeedback((prev) => ({
+        ...prev,
+        [order.orderId]: 'Network error while unlocking access. Please try again.',
+      }));
+    } finally {
+      setFixingOrderId(null);
+    }
+  }
 
   async function handleLookup(e: React.FormEvent) {
     e.preventDefault();
@@ -230,6 +286,40 @@ export default function MyOrdersPage() {
                         </button>
                       </div>
                     </div>
+
+                    {/* Self-serve recovery banner if payment is confirmed but Drive access hasn't been granted yet */}
+                    {order.accessStatus !== 'granted' && (
+                      <div className="border-t border-amber-200 bg-amber-50 p-4">
+                        <p className="text-xs font-semibold text-amber-900 mb-1">
+                          ⚠️ Google Drive access is still pending for <span className="font-mono">{order.googleEmail}</span>
+                        </p>
+                        <p className="text-xs text-amber-800 mb-3">
+                          {order.lastError
+                            ? 'Check or update your @gmail.com email below and click Unlock Notes to grant access right now:'
+                            : 'Confirm your @gmail.com address below and click Unlock Notes for instant access:'}
+                        </p>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="email"
+                            value={fixEmails[order.orderId] ?? order.googleEmail}
+                            onChange={(e) => setFixEmails((prev) => ({ ...prev, [order.orderId]: e.target.value }))}
+                            placeholder="your.name@gmail.com"
+                            className="flex-1 px-3 py-2 text-xs rounded-lg border border-amber-300 bg-white text-slate-800 focus:outline-none focus:border-[#1e40af]"
+                          />
+                          <button
+                            type="button"
+                            disabled={fixingOrderId === order.orderId}
+                            onClick={() => handleFixGoogleEmail(order)}
+                            className="px-4 py-2 bg-[#1e40af] hover:bg-[#1e3a8a] disabled:opacity-60 text-white text-xs font-semibold rounded-lg whitespace-nowrap"
+                          >
+                            {fixingOrderId === order.orderId ? 'Unlocking…' : 'Unlock Notes Now'}
+                          </button>
+                        </div>
+                        {fixFeedback[order.orderId] && (
+                          <p className="text-xs text-red-600 mt-2">{fixFeedback[order.orderId]}</p>
+                        )}
+                      </div>
+                    )}
 
                     {/* Expandable Receipt */}
                     {expandedReceipt === order.orderId && (

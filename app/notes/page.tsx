@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { BookOpen, ShoppingCart, CheckCircle2, AlertCircle, Loader2, ExternalLink, RefreshCw, GraduationCap, FileText, FolderOpen, Share2, Check } from 'lucide-react';
+import { checkEmail } from '@/lib/emailValidation';
 
 interface Product {
   _id: string;
@@ -80,10 +81,14 @@ export default function NotesPage() {
   function validateForm() {
     const errors: Record<string, string> = {};
     if (!form.studentName.trim()) errors.studentName = 'Full name is required.';
-    if (!form.studentEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.studentEmail))
-      errors.studentEmail = 'Valid email required.';
-    if (!form.googleEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.googleEmail))
-      errors.googleEmail = 'Valid Google account email required.';
+    const receiptCheck = checkEmail(form.studentEmail, { requireGoogle: false });
+    if (!receiptCheck.valid) {
+      errors.studentEmail = receiptCheck.error ?? 'Valid email required.';
+    }
+    const googleCheck = checkEmail(form.googleEmail, { requireGoogle: true });
+    if (!googleCheck.valid) {
+      errors.googleEmail = googleCheck.error ?? 'Valid Google account email required.';
+    }
     return errors;
   }
 
@@ -138,6 +143,13 @@ export default function NotesPage() {
         return;
       }
 
+      // Keep normalized emails in state for receipt/success display
+      setForm(prev => ({
+        ...prev,
+        studentEmail: prev.studentEmail.trim().toLowerCase(),
+        googleEmail: prev.googleEmail.trim().toLowerCase(),
+      }));
+
       setOrderId(data.orderId ?? '');
 
       // Load & open Razorpay
@@ -178,36 +190,69 @@ export default function NotesPage() {
   }
 
   async function handleVerify(response: RazorpayResponse, oid: string) {
-    try {
-      const res = await fetch('/api/notes/verify-payment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          razorpayPaymentId: response.razorpay_payment_id,
-          razorpayOrderId: response.razorpay_order_id,
-          razorpaySignature: response.razorpay_signature,
-        }),
-      });
-      const data = await res.json() as {
-        success: boolean; accessStatus?: string;
-        driveFolderUrl?: string | null; error?: string;
-      };
+    setOrderId(oid);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch('/api/notes/verify-payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            razorpayPaymentId: response.razorpay_payment_id,
+            razorpayOrderId: response.razorpay_order_id,
+            razorpaySignature: response.razorpay_signature,
+          }),
+        });
+        const data = await res.json() as {
+          success: boolean; accessStatus?: string;
+          driveFolderUrl?: string | null; error?: string;
+        };
 
-      if (data.success && data.accessStatus === 'granted' && data.driveFolderUrl) {
-        setDriveFolderUrl(data.driveFolderUrl);
-        setStep('success');
-      } else if (data.success && data.accessStatus !== 'granted') {
-        setOrderId(oid);
-        setStep('pending-access');
-      } else {
+        if (data.success && data.accessStatus === 'granted' && data.driveFolderUrl) {
+          setDriveFolderUrl(data.driveFolderUrl);
+          setStep('success');
+          return;
+        }
+        if (data.success && data.accessStatus !== 'granted') {
+          setStep('pending-access');
+          return;
+        }
+        // Signature or order validation error
         setErrorMsg(data.error ?? 'Payment verification failed.');
         setStep('error');
+        return;
+      } catch {
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 1500));
+        }
       }
-    } catch {
-      setErrorMsg('Payment verified but access check failed. Please contact support.');
-      setStep('error');
     }
+    // Network drop during redirect/verify: hand off to auto-polling recovery instead of error screen
+    setStep('pending-access');
   }
+
+  // Auto-poll Drive access every 3s while on pending-access screen (up to 90s)
+  useEffect(() => {
+    if (step !== 'pending-access' || !orderId) return;
+    let cancelled = false;
+    let ticks = 0;
+    const poll = async () => {
+      if (cancelled || ticks >= 30) return;
+      ticks++;
+      try {
+        const res = await fetch(`/api/notes/order-status?orderId=${orderId}`);
+        const data = await res.json() as { accessStatus?: string; driveFolderUrl?: string | null };
+        if (!cancelled && data.accessStatus === 'granted' && data.driveFolderUrl) {
+          setDriveFolderUrl(data.driveFolderUrl);
+          setStep('success');
+        }
+      } catch { /* retry next tick */ }
+    };
+    const timer = setInterval(poll, 3000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [step, orderId]);
 
   async function checkAccessStatus() {
     if (!orderId) return;
@@ -281,15 +326,23 @@ export default function NotesPage() {
           <Loader2 className="w-10 h-10 text-[#1e40af]" />
         </div>
         <h2 className="text-2xl font-bold text-[#0f172a] mb-3">Payment Successful!</h2>
-        <p className="text-slate-500 mb-6">Your study materials are being prepared. This usually takes a few seconds.</p>
-        <button
-          onClick={checkAccessStatus}
-          disabled={checkingStatus}
-          className="inline-flex items-center gap-2 bg-[#1e40af] hover:bg-[#1e3a8a] text-white font-semibold px-6 py-3 rounded-xl transition-colors disabled:opacity-60"
-        >
-          <RefreshCw className={`w-4 h-4 ${checkingStatus ? 'animate-spin' : ''}`} />
-          {checkingStatus ? 'Checking…' : 'Check Access Status'}
-        </button>
+        <p className="text-slate-500 mb-6">Your study materials are being prepared and checked automatically every few seconds…</p>
+        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <button
+            onClick={checkAccessStatus}
+            disabled={checkingStatus}
+            className="inline-flex items-center justify-center gap-2 bg-[#1e40af] hover:bg-[#1e3a8a] text-white font-semibold px-6 py-3 rounded-xl transition-colors disabled:opacity-60"
+          >
+            <RefreshCw className={`w-4 h-4 ${checkingStatus ? 'animate-spin' : ''}`} />
+            {checkingStatus ? 'Checking…' : 'Check Access Status'}
+          </button>
+          <a
+            href="/my-orders"
+            className="inline-flex items-center justify-center gap-2 border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold px-6 py-3 rounded-xl transition-colors"
+          >
+            Open My Orders
+          </a>
+        </div>
         <p className="text-xs text-slate-400 mt-4">
           If access is not granted within 5 minutes, please contact us at eduyodha1@gmail.com with your payment ID.
         </p>
@@ -349,33 +402,61 @@ export default function NotesPage() {
           <div className="space-y-5">
             {[
               { id: 'studentName', label: 'Full Name', type: 'text', placeholder: 'Your full name', required: true },
-              { id: 'studentEmail', label: 'Your Email (for receipt)', type: 'email', placeholder: 'you@example.com', required: true },
+              { id: 'studentEmail', label: 'Your Email (for receipt)', type: 'email', placeholder: 'you@gmail.com', required: true },
               { id: 'googleEmail', label: 'Google Account Email (for Drive access)', type: 'email', placeholder: 'your.name@gmail.com', required: true },
               { id: 'mobileNumber', label: 'Mobile Number (optional)', type: 'tel', placeholder: '+91 XXXXX XXXXX', required: false },
-            ].map(field => (
+            ].map(field => {
+              const val = form[field.id as keyof typeof form];
+              const liveEmailCheck =
+                (field.id === 'googleEmail' || field.id === 'studentEmail') && val.includes('@')
+                  ? checkEmail(val, { requireGoogle: field.id === 'googleEmail' })
+                  : null;
+              return (
               <div key={field.id}>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
                   {field.label} {field.required && <span className="text-red-500">*</span>}
                 </label>
                 <input
                   type={field.type}
-                  value={form[field.id as keyof typeof form]}
-                  onChange={e => setForm(prev => ({ ...prev, [field.id]: e.target.value }))}
+                  value={val}
+                  onChange={e => {
+                    const nextVal = e.target.value;
+                    setForm(prev => ({ ...prev, [field.id]: nextVal }));
+                    if (formErrors[field.id]) {
+                      setFormErrors(prev => ({ ...prev, [field.id]: '' }));
+                    }
+                  }}
                   placeholder={field.placeholder}
                   className={`w-full border rounded-xl px-4 py-3 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30 ${
                     formErrors[field.id] ? 'border-red-400 bg-red-50' : 'border-slate-300'
                   }`}
                 />
-                {formErrors[field.id] && (
+                {liveEmailCheck?.suggestion && (
+                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 mt-1.5 flex items-center justify-between gap-2">
+                    <span>Did you mean <strong>{liveEmailCheck.suggestion}</strong>?</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForm(prev => ({ ...prev, [field.id]: liveEmailCheck.suggestion! }));
+                        setFormErrors(prev => ({ ...prev, [field.id]: '' }));
+                      }}
+                      className="text-[#1e40af] font-bold underline whitespace-nowrap"
+                    >
+                      Fix it
+                    </button>
+                  </p>
+                )}
+                {formErrors[field.id] && !liveEmailCheck?.suggestion && (
                   <p className="text-xs text-red-500 mt-1 flex items-center gap-1">
                     <AlertCircle className="w-3 h-3" /> {formErrors[field.id]}
                   </p>
                 )}
                 {field.id === 'googleEmail' && (
-                  <p className="text-xs text-slate-400 mt-1">Must be a Gmail or Google Workspace account.</p>
+                  <p className="text-xs text-slate-400 mt-1">Must be a @gmail.com or Google Workspace account (not Yahoo/Outlook).</p>
                 )}
               </div>
-            ))}
+              );
+            })}
 
             <div className="flex gap-3 pt-2">
               <button

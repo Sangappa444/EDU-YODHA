@@ -4,6 +4,7 @@ import NotesOrder from '@/lib/models/NotesOrder';
 import NotesProduct from '@/lib/models/NotesProduct';
 import { driveFolderUrl } from '@/lib/googleDrive';
 import { fulfillNotesOrder } from '@/lib/notesFulfillment';
+import { reconcilePendingOrderWithRazorpay } from '@/lib/razorpayReconcile';
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,6 +15,24 @@ export async function POST(req: NextRequest) {
 
     if (!email || !email.includes('@')) {
       return NextResponse.json({ success: false, error: 'Valid email is required.' }, { status: 400 });
+    }
+
+    // Reconcile up to 5 recent pending orders from the last 48h in case redirect/webhook dropped
+    const twoDaysAgo = new Date(Date.now() - 48 * 60 * 60 * 1000);
+    const pendingOrders = await NotesOrder.find({
+      $or: [{ studentEmail: email }, { googleEmail: email }],
+      paymentStatus: 'pending',
+      createdAt: { $gte: twoDaysAgo },
+    })
+      .sort({ createdAt: -1 })
+      .limit(5);
+
+    for (const pending of pendingOrders) {
+      try {
+        await reconcilePendingOrderWithRazorpay(pending);
+      } catch (err) {
+        console.warn('[my-orders razorpay reconcile failed]', pending._id, err);
+      }
     }
 
     // Find all paid orders for this student email OR google email
@@ -55,6 +74,7 @@ export async function POST(req: NextRequest) {
           price: product?.price ?? 0,
           category: product?.category ?? 'others',
           accessStatus: order.accessStatus,
+          lastError: order.lastError || '',
           driveFolderUrl:
             order.accessStatus === 'granted' && effectiveFolderId
               ? driveFolderUrl(effectiveFolderId)

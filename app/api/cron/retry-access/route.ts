@@ -1,16 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
-import NotesOrder from '@/lib/models/NotesOrder';
+import NotesOrder, { INotesOrder } from '@/lib/models/NotesOrder';
 import NotesProduct, { INotesProduct } from '@/lib/models/NotesProduct';
 import { cloneDriveFolder, countDrivePermissions } from '@/lib/googleDrive';
 import { fulfillNotesOrder, getProductFolderCounts } from '@/lib/notesFulfillment';
+import { isUnfixableGoogleEmail } from '@/lib/emailValidation';
+import { reconcilePendingOrderWithRazorpay } from '@/lib/razorpayReconcile';
+import { sendAdminAlertEmail } from '@/lib/email';
 
 export const maxDuration = 60;
 
 /**
- * Cron endpoint:
- * 1. Automatically retries any paid orders whose Drive access is still 'failed' or stuck 'pending'.
- * 2. Pre-clones a backup Drive folder ahead of time when a product's folders are within 50 buyers of filling up.
+ * Self-healing background cron endpoint (runs every 2 minutes on Lightsail):
+ * 1. Reconciles recent 'pending' orders with Razorpay in case a student paid and closed the tab/webhook missed.
+ * 2. Retries any paid orders whose Drive access is still 'failed' or stuck 'pending'.
+ * 3. Periodically pre-clones a backup Drive folder ahead of time when folders near capacity.
+ * 4. Sends a throttled alert email to the owner if any valid paid order remains failed.
  */
 export async function GET(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
@@ -23,73 +28,132 @@ export async function GET(req: NextRequest) {
 
   await connectDB();
 
-  const fiveMinsAgo = new Date(Date.now() - 5 * 60 * 1000);
-  const stuckOrders = await NotesOrder.find({
-    paymentStatus: 'paid',
-    $or: [
-      { accessStatus: 'failed' },
-      { accessStatus: 'pending', updatedAt: { $lt: fiveMinsAgo } },
-    ],
+  const now = Date.now();
+  const twoMinsAgo = new Date(now - 2 * 60 * 1000);
+  const oneDayAgo = new Date(now - 24 * 60 * 60 * 1000);
+
+  // 1. Reconcile recent pending orders against Razorpay (catches dropped UPI redirects / missed webhooks)
+  let reconciled = 0;
+  let reconciledGranted = 0;
+  const recentPending = (await NotesOrder.find({
+    paymentStatus: 'pending',
+    createdAt: { $gte: oneDayAgo, $lt: twoMinsAgo },
   })
-    .sort({ updatedAt: 1 })
-    .limit(30);
+    .sort({ createdAt: -1 })
+    .limit(20)) as INotesOrder[];
 
-  let granted = 0;
-  let failed = 0;
-
-  for (const order of stuckOrders) {
+  for (const order of recentPending) {
     try {
-      const res = await fulfillNotesOrder(order, { sendNotifications: true });
-      if (res.accessStatus === 'granted') granted++;
-      else failed++;
+      const res = await reconcilePendingOrderWithRazorpay(order);
+      if (res.reconciled) {
+        reconciled++;
+        if (res.accessStatus === 'granted') reconciledGranted++;
+      }
     } catch (err) {
-      console.error('[cron/retry-access] failed for order', order._id, err);
-      failed++;
+      console.warn('[cron/retry-access] razorpay reconcile error', order._id, err);
     }
   }
 
-  // Pre-warm next Drive batch folder if all existing folders for an active product are within 50 buyers of limit
-  let preCloned = 0;
-  const activeProducts = (await NotesProduct.find({ isActive: true }).lean()) as unknown as INotesProduct[];
-  for (const product of activeProducts) {
+  // 2. Retry stuck paid orders
+  const stuckOrders = (await NotesOrder.find({
+    paymentStatus: 'paid',
+    $or: [
+      { accessStatus: 'failed' },
+      { accessStatus: 'pending', updatedAt: { $lt: twoMinsAgo } },
+    ],
+  })
+    .sort({ updatedAt: 1 })
+    .limit(30)) as INotesOrder[];
+
+  let granted = 0;
+  let failed = 0;
+  let skippedMalformed = 0;
+  const alertFailures: string[] = [];
+
+  for (const order of stuckOrders) {
+    if (isUnfixableGoogleEmail(order.googleEmail)) {
+      skippedMalformed++;
+      continue;
+    }
     try {
-      const maxPerFolder = product.maxUsersPerFolder || 450;
-      const warmThreshold = Math.max(10, maxPerFolder - 50);
-      const folders = Array.from(
-        new Set([product.googleDriveFolderId, ...(product.backupFolderIds ?? [])].filter(Boolean))
-      );
-      const counts = await getProductFolderCounts(product);
-      let hasRoomyFolder = false;
-      for (const fid of folders) {
-        if ((counts[fid] ?? 0) >= warmThreshold) continue;
-        const actualPerms = await countDrivePermissions(fid).catch(() => 0);
-        if (actualPerms < 500) {
-          hasRoomyFolder = true;
-          break;
-        }
-      }
-      if (!hasRoomyFolder) {
-        const batchNumber = (product.backupFolderIds?.length ?? 0) + 2;
-        const newFolderId = await cloneDriveFolder(
-          product.googleDriveFolderId,
-          `${product.name} - Batch ${batchNumber}`
-        );
-        await NotesProduct.updateOne(
-          { _id: product._id },
-          { $addToSet: { backupFolderIds: newFolderId } }
-        );
-        preCloned++;
+      const res = await fulfillNotesOrder(order, { sendNotifications: true });
+      if (res.accessStatus === 'granted') {
+        granted++;
+      } else {
+        failed++;
+        alertFailures.push(`${order._id} (${order.googleEmail}): ${res.error ?? 'Unknown error'}`);
       }
     } catch (err) {
-      console.error('[cron/retry-access] pre-clone failed for product', product._id, err);
+      console.error('[cron/retry-access] failed for order', order._id, err);
+      failed++;
+      alertFailures.push(`${order._id} (${order.googleEmail}): ${String(err)}`);
+    }
+  }
+
+  if (alertFailures.length > 0) {
+    try {
+      await sendAdminAlertEmail({
+        subject: `${alertFailures.length} paid order(s) failed Drive fulfillment`,
+        summary: `The auto-recovery cron could not grant Drive access for:\n\n${alertFailures.join('\n')}`,
+      });
+    } catch (alertErr) {
+      console.error('[cron/retry-access] admin alert email failed:', alertErr);
+    }
+  }
+
+  // 3. Pre-warm next Drive batch folder periodically (every 15 mins or right after grants, or ?prewarm=1)
+  let preCloned = 0;
+  const shouldPreWarm =
+    req.nextUrl.searchParams.get('prewarm') === '1' ||
+    granted > 0 ||
+    reconciledGranted > 0 ||
+    new Date().getMinutes() % 15 === 0;
+
+  if (shouldPreWarm) {
+    const activeProducts = (await NotesProduct.find({ isActive: true }).lean()) as unknown as INotesProduct[];
+    for (const product of activeProducts) {
+      try {
+        const maxPerFolder = product.maxUsersPerFolder || 450;
+        const warmThreshold = Math.max(10, maxPerFolder - 50);
+        const folders = Array.from(
+          new Set([product.googleDriveFolderId, ...(product.backupFolderIds ?? [])].filter(Boolean))
+        );
+        const counts = await getProductFolderCounts(product);
+        let hasRoomyFolder = false;
+        for (const fid of folders) {
+          if ((counts[fid] ?? 0) >= warmThreshold) continue;
+          const actualPerms = await countDrivePermissions(fid).catch(() => 0);
+          if (actualPerms < 500) {
+            hasRoomyFolder = true;
+            break;
+          }
+        }
+        if (!hasRoomyFolder) {
+          const batchNumber = (product.backupFolderIds?.length ?? 0) + 2;
+          const newFolderId = await cloneDriveFolder(
+            product.googleDriveFolderId,
+            `${product.name} - Batch ${batchNumber}`
+          );
+          await NotesProduct.updateOne(
+            { _id: product._id },
+            { $addToSet: { backupFolderIds: newFolderId } }
+          );
+          preCloned++;
+        }
+      } catch (err) {
+        console.error('[cron/retry-access] pre-clone failed for product', product._id, err);
+      }
     }
   }
 
   return NextResponse.json({
     success: true,
+    reconciled,
+    reconciledGranted,
     checked: stuckOrders.length,
     granted,
     failed,
+    skippedMalformed,
     preCloned,
   });
 }

@@ -3,10 +3,7 @@ import Razorpay from 'razorpay';
 import { connectDB } from '@/lib/db';
 import NotesProduct, { INotesProduct } from '@/lib/models/NotesProduct';
 import NotesOrder from '@/lib/models/NotesOrder';
-
-function validateEmail(email: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-}
+import { checkEmail } from '@/lib/emailValidation';
 
 export async function POST(req: NextRequest) {
   try {
@@ -25,8 +22,20 @@ export async function POST(req: NextRequest) {
     if (!productId || !studentName?.trim() || !studentEmail?.trim() || !googleEmail?.trim()) {
       return NextResponse.json({ success: false, error: 'All required fields must be filled.' }, { status: 400 });
     }
-    if (!validateEmail(studentEmail) || !validateEmail(googleEmail)) {
-      return NextResponse.json({ success: false, error: 'Invalid email address.' }, { status: 400 });
+    const studentEmailCheck = checkEmail(studentEmail ?? '', { requireGoogle: false });
+    if (!studentEmailCheck.valid) {
+      return NextResponse.json(
+        { success: false, error: studentEmailCheck.error ?? 'Invalid email address.', field: 'studentEmail', suggestion: studentEmailCheck.suggestion },
+        { status: 400 }
+      );
+    }
+
+    const googleEmailCheck = checkEmail(googleEmail ?? '', { requireGoogle: true });
+    if (!googleEmailCheck.valid) {
+      return NextResponse.json(
+        { success: false, error: googleEmailCheck.error ?? 'Invalid Google email address.', field: 'googleEmail', suggestion: googleEmailCheck.suggestion },
+        { status: 400 }
+      );
     }
 
     const product = await NotesProduct.findById(productId).lean() as INotesProduct | null;
@@ -47,8 +56,8 @@ export async function POST(req: NextRequest) {
 
     const order = await NotesOrder.create({
       studentName: studentName.trim(),
-      studentEmail: studentEmail.trim().toLowerCase(),
-      googleEmail: googleEmail.trim().toLowerCase(),
+      studentEmail: studentEmailCheck.normalized,
+      googleEmail: googleEmailCheck.normalized,
       mobileNumber: mobileNumber?.trim() ?? '',
       productId: product._id,
       razorpayOrderId: rpOrder.id,
