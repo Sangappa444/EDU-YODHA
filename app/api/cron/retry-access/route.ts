@@ -31,8 +31,8 @@ export async function GET(req: NextRequest) {
       { accessStatus: 'pending', updatedAt: { $lt: fiveMinsAgo } },
     ],
   })
-    .sort({ createdAt: 1 })
-    .limit(20);
+    .sort({ updatedAt: 1 })
+    .limit(30);
 
   let granted = 0;
   let failed = 0;
