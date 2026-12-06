@@ -168,7 +168,6 @@ async function copyFolderContents(
           name: folder.name!,
           mimeType: FOLDER_MIME,
           parents: [destinationFolderId],
-          copyRequiresWriterPermission: true,
         },
         fields: 'id',
       });
@@ -202,7 +201,6 @@ export async function cloneDriveFolder(
       name: newFolderName,
       mimeType: FOLDER_MIME,
       parents: srcMeta.data.parents?.length ? srcMeta.data.parents : undefined,
-      copyRequiresWriterPermission: true,
     },
     fields: 'id',
   });
