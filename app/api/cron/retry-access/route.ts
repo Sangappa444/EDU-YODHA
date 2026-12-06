@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import NotesOrder from '@/lib/models/NotesOrder';
 import NotesProduct, { INotesProduct } from '@/lib/models/NotesProduct';
-import { cloneDriveFolder } from '@/lib/googleDrive';
+import { cloneDriveFolder, countDrivePermissions } from '@/lib/googleDrive';
 import { fulfillNotesOrder, getProductFolderCounts } from '@/lib/notesFulfillment';
 
 export const maxDuration = 60;
@@ -59,7 +59,15 @@ export async function GET(req: NextRequest) {
         new Set([product.googleDriveFolderId, ...(product.backupFolderIds ?? [])].filter(Boolean))
       );
       const counts = await getProductFolderCounts(product);
-      const hasRoomyFolder = folders.some((fid) => (counts[fid] ?? 0) < warmThreshold);
+      let hasRoomyFolder = false;
+      for (const fid of folders) {
+        if ((counts[fid] ?? 0) >= warmThreshold) continue;
+        const actualPerms = await countDrivePermissions(fid).catch(() => 0);
+        if (actualPerms < 500) {
+          hasRoomyFolder = true;
+          break;
+        }
+      }
       if (!hasRoomyFolder) {
         const batchNumber = (product.backupFolderIds?.length ?? 0) + 2;
         const newFolderId = await cloneDriveFolder(

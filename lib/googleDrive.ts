@@ -216,15 +216,55 @@ export async function cloneDriveFolder(
   return newFolderId;
 }
 
+/** Count total permissions currently on a Drive folder (including manual shares). */
+export async function countDrivePermissions(folderId: string): Promise<number> {
+  const drive = getDriveClient();
+  let count = 0;
+  let pageToken: string | undefined;
+
+  do {
+    const res = await drive.permissions.list({
+      fileId: folderId,
+      pageSize: 100,
+      pageToken,
+      fields: 'nextPageToken,permissions(id)',
+    });
+    count += (res.data.permissions ?? []).length;
+    pageToken = res.data.nextPageToken ?? undefined;
+  } while (pageToken);
+
+  return count;
+}
+
 /** Detect Google Drive sharing quota / per-folder capacity errors. */
 export function isFolderCapacityError(err: unknown): boolean {
-  const msg = String(err).toLowerCase();
+  const e = err as {
+    message?: string;
+    cause?: { message?: string };
+    response?: { data?: unknown };
+    errors?: Array<{ message?: string; reason?: string }>;
+  } | null;
+
+  const combined = [
+    String(err),
+    e?.message ?? '',
+    e?.cause?.message ?? '',
+    JSON.stringify(e?.response?.data ?? ''),
+    JSON.stringify(e?.errors ?? ''),
+  ]
+    .join(' ')
+    .toLowerCase();
+
   return (
-    msg.includes('sharing quota') ||
-    msg.includes('share limit') ||
-    msg.includes('too many') ||
-    msg.includes('teamdrive') ||
-    msg.includes('permission') && msg.includes('limit')
+    combined.includes('individual recipients') ||
+    combined.includes('that many') ||
+    combined.includes('google groups') ||
+    combined.includes('sharing quota') ||
+    combined.includes('share limit') ||
+    combined.includes('too many') ||
+    combined.includes('cannot share with') ||
+    combined.includes('teamdrive') ||
+    (combined.includes('permission') && combined.includes('limit'))
   );
 }
 

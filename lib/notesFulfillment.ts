@@ -2,6 +2,7 @@ import NotesOrder, { INotesOrder } from '@/lib/models/NotesOrder';
 import NotesProduct, { INotesProduct } from '@/lib/models/NotesProduct';
 import {
   cloneDriveFolder,
+  countDrivePermissions,
   driveFolderUrl,
   grantDriveAccess,
   isFolderCapacityError,
@@ -69,6 +70,15 @@ async function resolveTargetFolder(
   for (const folderId of uniqueFolders) {
     if (excludeFolders.has(folderId)) continue;
     if ((counts[folderId] ?? 0) < maxPerFolder) {
+      try {
+        const actualPerms = await countDrivePermissions(folderId);
+        if (actualPerms >= 550) {
+          excludeFolders.add(folderId);
+          continue;
+        }
+      } catch {
+        // Ignore transient count failure — grant step still guards with capacity fallback
+      }
       return folderId;
     }
   }
@@ -83,6 +93,15 @@ async function resolveTargetFolder(
     for (const folderId of freshFolders) {
       if (excludeFolders.has(folderId)) continue;
       if ((freshCounts[folderId] ?? 0) < maxPerFolder) {
+        try {
+          const actualPerms = await countDrivePermissions(folderId);
+          if (actualPerms >= 550) {
+            excludeFolders.add(folderId);
+            continue;
+          }
+        } catch {
+          // Non-fatal
+        }
         return folderId;
       }
     }
