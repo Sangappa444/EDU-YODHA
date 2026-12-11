@@ -12,6 +12,7 @@ import {
   CAMPAIGN_SUBJECT,
   WHATSAPP_GROUP_URL,
   buildCampaignEmailContent,
+  getCampaignReplyToEmail,
   getCampaignSenderEmail,
 } from '@/lib/internshipCampaignEmail';
 
@@ -114,7 +115,7 @@ export async function GET(req: NextRequest) {
     stats,
     preview: {
       from: `EDU YODHA LLP <${getCampaignSenderEmail()}>`,
-      replyTo: getCampaignSenderEmail(),
+      replyTo: getCampaignReplyToEmail(),
       subject: CAMPAIGN_SUBJECT,
       whatsappUrl: WHATSAPP_GROUP_URL,
       html: samplePreview.html,

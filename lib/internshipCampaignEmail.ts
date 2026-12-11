@@ -5,26 +5,17 @@ export const WHATSAPP_GROUP_URL = 'https://chat.whatsapp.com/JXJiVdT0pYmDVgfF4wX
 export const VTU_PORTAL_URL = 'https://vtu.internyet.in';
 export const OFFICIAL_LOGO_URL = 'https://eduyodha.com/eduyodha-logo.jpg';
 export const CAMPAIGN_SUBJECT =
-  'Important: Confirm Your EDU YODHA LLP Internship Offer Within 48 Hours';
+  'EDU YODHA LLP VTU Internship Offer Confirmation (48-Hour Notice)';
 
 export function getCampaignSenderEmail(): string {
-  return process.env.CAMPAIGN_FROM_EMAIL || 'eduyodha1@gmail.com';
+  return process.env.CAMPAIGN_FROM_EMAIL || 'internship@eduyodha.com';
+}
+
+export function getCampaignReplyToEmail(): string {
+  return process.env.CAMPAIGN_REPLY_TO_EMAIL || 'eduyodha1@gmail.com';
 }
 
 function getCampaignTransporter() {
-  // Prefer dedicated Gmail SMTP if configured; otherwise use verified AWS SES SMTP
-  if (process.env.CAMPAIGN_SMTP_USER && process.env.CAMPAIGN_SMTP_PASS) {
-    return nodemailer.createTransport({
-      host: process.env.CAMPAIGN_SMTP_HOST || 'smtp.gmail.com',
-      port: parseInt(process.env.CAMPAIGN_SMTP_PORT || '587', 10),
-      secure: false,
-      auth: {
-        user: process.env.CAMPAIGN_SMTP_USER,
-        pass: process.env.CAMPAIGN_SMTP_PASS,
-      },
-    });
-  }
-
   const host = process.env.AWS_SES_SMTP_HOST || 'email-smtp.ap-south-1.amazonaws.com';
   const port = parseInt(process.env.AWS_SES_SMTP_PORT || '587', 10);
   const user = process.env.AWS_SES_SMTP_USER;
@@ -56,95 +47,78 @@ export function buildCampaignEmailContent(params: { responseToken: string }) {
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="font-family:Arial,Helvetica,sans-serif;background:#f8fafc;margin:0;padding:0;color:#1e293b;">
-  <div style="max-width:620px;margin:28px auto;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 4px 20px rgba(15,23,42,0.06);">
+  <div style="max-width:600px;margin:24px auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
     <!-- Official Header with Logo -->
-    <div style="background:linear-gradient(135deg,#0f172a 0%,#1e40af 100%);padding:26px 32px;text-align:center;">
-      <div style="display:inline-block;background:#ffffff;padding:8px 12px;border-radius:12px;margin-bottom:12px;">
-        <img src="${OFFICIAL_LOGO_URL}" alt="EDU YODHA LLP" width="84" style="display:block;width:84px;height:auto;border:0;" />
+    <div style="background:#0f172a;padding:22px 28px;text-align:center;">
+      <div style="display:inline-block;background:#ffffff;padding:6px 10px;border-radius:10px;margin-bottom:10px;">
+        <img src="${OFFICIAL_LOGO_URL}" alt="EDU YODHA LLP" width="76" style="display:block;width:76px;height:auto;border:0;" />
       </div>
       <div>
-        <a href="https://eduyodha.com" style="color:#ffffff;font-size:21px;font-weight:800;text-decoration:none;letter-spacing:0.5px;">EDU YODHA LLP</a>
-        <p style="color:#bfdbfe;font-size:13px;margin:6px 0 0;">VTU Internship Offer Confirmation · Official Notice</p>
+        <a href="https://eduyodha.com" style="color:#ffffff;font-size:20px;font-weight:700;text-decoration:none;letter-spacing:0.4px;">EDU YODHA LLP</a>
+        <p style="color:#cbd5e1;font-size:12px;margin:4px 0 0;">VTU Internship Offer Confirmation</p>
       </div>
     </div>
 
-    <div style="padding:32px;font-size:15px;line-height:1.7;color:#334155;">
+    <div style="padding:28px;font-size:15px;line-height:1.68;color:#334155;">
       <p style="margin:0 0 14px;">Dear Student,</p>
-      <p style="margin:0 0 14px;font-weight:700;color:#0f172a;">Congratulations!</p>
+      <p style="margin:0 0 14px;">Congratulations!</p>
       <p style="margin:0 0 14px;">
-        You have successfully received an internship offer from <strong>EDU YODHA LLP</strong> through the VTU Internship Portal.
+        You have received an internship offer from <strong>EDU YODHA LLP</strong> through the official VTU Internship Portal.
       </p>
       <p style="margin:0 0 14px;">
-        We noticed that your internship confirmation payment is still pending.
-      </p>
-      <p style="margin:0 0 20px;">
-        We are giving you an additional <strong>48 hours</strong> to confirm your interest.
+        We noticed that your internship confirmation payment is still pending, so we are giving you an additional <strong>48 hours</strong> to confirm your interest.
       </p>
 
-      <!-- Highlighted Official VTU Payment Box -->
-      <div style="background:#ecfdf5;border:2px solid #16a34a;border-radius:12px;padding:18px 20px;margin-bottom:16px;">
-        <p style="margin:0 0 8px;font-weight:800;color:#14532d;font-size:15px;">
-          If you are interested (Official Payment Instructions):
+      <!-- Highlighted Official VTU Payment Section -->
+      <div style="background:#f0f9ff;border-left:4px solid #1e40af;border-radius:8px;padding:16px 18px;margin:18px 0;">
+        <p style="margin:0 0 6px;font-weight:700;color:#0f172a;font-size:15px;">
+          If you are interested (Official VTU Portal Payment Only):
         </p>
-        <p style="margin:0 0 12px;font-size:14px;color:#14532d;line-height:1.6;">
-          Please accept your offer and complete the required payment <strong>ONLY through the official VTU Internship Portal (<a href="${VTU_PORTAL_URL}" style="color:#15803d;font-weight:700;">vtu.internyet.in</a>)</strong> within <strong>48 hours</strong>.
+        <p style="margin:0 0 10px;font-size:14px;color:#1e293b;">
+          Please accept your offer and complete the payment <strong>exclusively on the official VTU Internship Portal (<a href="${VTU_PORTAL_URL}" style="color:#1e40af;font-weight:700;">https://vtu.internyet.in</a>)</strong> within 48 hours.
         </p>
-        <div style="background:#ffffff;border:1px dashed #16a34a;border-radius:8px;padding:10px 14px;font-size:13px;color:#166534;font-weight:700;">
-          ⚠️ IMPORTANT: Payment MUST be completed ONLY on the official VTU Internship Portal (<a href="${VTU_PORTAL_URL}" style="color:#15803d;">https://vtu.internyet.in</a>). Do NOT make payment to any outside link, third party, or external bank/UPI account.
-        </div>
-        <div style="margin-top:12px;text-align:center;">
-          <a href="${VTU_PORTAL_URL}" style="display:inline-block;background:#1e40af;color:#ffffff;text-decoration:none;padding:11px 22px;border-radius:8px;font-weight:700;font-size:14px;">
-            Go to Official VTU Internship Portal →
-          </a>
-        </div>
-      </div>
-
-      <!-- Decline Option -->
-      <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:16px 20px;margin-bottom:20px;">
-        <p style="margin:0 0 6px;font-weight:700;color:#0f172a;">If you are not interested:</p>
-        <p style="margin:0 0 10px;font-size:14px;color:#475569;">
-          You may voluntarily decline your offer so that another interested student can get this opportunity.
+        <p style="margin:0 0 12px;font-size:13px;color:#334155;">
+          Note: Payment must be completed only through the official VTU Internship Portal. Do not make payments through any outside links or third parties.
         </p>
-        <a href="${declineUrl}" style="display:inline-block;background:#ffffff;color:#475569;border:1px solid #94a3b8;text-decoration:none;padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;">
-          Let Us Know You Want to Decline →
+        <a href="${VTU_PORTAL_URL}" style="display:inline-block;background:#1e40af;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:700;font-size:14px;">
+          Open Official VTU Internship Portal
         </a>
       </div>
 
-      <!-- WhatsApp Support & Need More Time -->
-      <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:20px;margin-bottom:20px;text-align:center;">
-        <p style="margin:0 0 8px;font-weight:700;color:#1e3a8a;font-size:15px;">Need more time or have questions?</p>
-        <p style="margin:0 0 16px;font-size:14px;color:#334155;">
-          If you need additional time or have any doubts regarding the internship, please join our official WhatsApp group and connect directly with our team. We will help you with the next steps.
+      <p style="margin:0 0 8px;"><strong>If you are not interested:</strong></p>
+      <p style="margin:0 0 14px;font-size:14px;">
+        You may voluntarily decline your offer so that another interested student can receive this slot:
+        <a href="${declineUrl}" style="color:#1e40af;font-weight:600;">Record decline response</a>.
+      </p>
+
+      <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:16px 18px;margin:18px 0;">
+        <p style="margin:0 0 6px;font-weight:700;color:#0f172a;">Need more time or have questions?</p>
+        <p style="margin:0 0 12px;font-size:14px;color:#334155;">
+          If you need additional time or have doubts regarding the internship, please join our official WhatsApp group and connect directly with our team:
         </p>
-        <a href="${WHATSAPP_GROUP_URL}" style="display:inline-block;background:#16a34a;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:700;font-size:14px;margin:4px;">
-          Join Official WhatsApp Group →
-        </a>
-        <div style="margin-top:10px;">
-          <a href="${moreTimeUrl}" style="color:#1e40af;font-size:13px;font-weight:600;text-decoration:underline;">
-            Click here to mark &quot;Interested – Needs More Time&quot; &amp; join WhatsApp
+        <p style="margin:0 0 8px;">
+          <a href="${WHATSAPP_GROUP_URL}" style="display:inline-block;background:#15803d;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:700;font-size:14px;">
+            Join Official WhatsApp Group
           </a>
-        </div>
-      </div>
-
-      <!-- Important Notice -->
-      <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:16px 20px;margin-bottom:20px;">
-        <p style="margin:0 0 6px;font-weight:700;color:#92400e;">Important Notice:</p>
-        <p style="margin:0;font-size:14px;color:#78350f;">
-          If you neither complete the payment nor respond within 48 hours, EDU YODHA LLP may withdraw your offer through the VTU Internship Portal, subject to applicable portal rules. This will help us manage the available internship opportunities for other interested students.
+        </p>
+        <p style="margin:0;font-size:13px;">
+          Or let us know here: <a href="${moreTimeUrl}" style="color:#1e40af;font-weight:600;">Mark Interested – Need More Time</a>
         </p>
       </div>
 
-      <p style="margin:0 0 22px;">Please take action within the given deadline.</p>
+      <p style="margin:0 0 8px;"><strong>Important Notice:</strong></p>
+      <p style="margin:0 0 16px;font-size:14px;color:#475569;">
+        If you neither complete the payment on the VTU portal nor respond within 48 hours, EDU YODHA LLP may withdraw your offer through the VTU Internship Portal, subject to applicable portal rules, to allocate the slot to another waiting student.
+      </p>
 
-      <p style="margin:0;">
+      <p style="margin:0 0 18px;">Please take action within the given deadline.</p>
+
+      <p style="margin:0;font-size:14px;">
         Best regards,<br>
         <strong>Team EDU YODHA LLP</strong><br>
-        Website: <a href="https://eduyodha.com" style="color:#1e40af;">https://eduyodha.com</a>
+        Website: <a href="https://eduyodha.com" style="color:#1e40af;">https://eduyodha.com</a><br>
+        Contact: <a href="mailto:eduyodha1@gmail.com" style="color:#1e40af;">eduyodha1@gmail.com</a>
       </p>
-    </div>
-
-    <div style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 32px;text-align:center;font-size:12px;color:#64748b;">
-      EDU YODHA LLP · Official VTU Internship Portal Partner · <a href="https://eduyodha.com" style="color:#1e40af;text-decoration:none;">https://eduyodha.com</a>
     </div>
   </div>
 </body>
@@ -156,34 +130,32 @@ export function buildCampaignEmailContent(params: { responseToken: string }) {
     '',
     'Congratulations!',
     '',
-    'You have successfully received an internship offer from EDU YODHA LLP through the VTU Internship Portal.',
+    'You have received an internship offer from EDU YODHA LLP through the official VTU Internship Portal.',
     '',
-    'We noticed that your internship confirmation payment is still pending.',
+    'We noticed that your internship confirmation payment is still pending, so we are giving you an additional 48 hours to confirm your interest.',
     '',
-    'We are giving you an additional 48 hours to confirm your interest.',
-    '',
-    'If you are interested (Official Payment Instructions):',
-    'Please accept your offer and complete the required payment ONLY through the official VTU Internship Portal (https://vtu.internyet.in) within 48 hours.',
-    'IMPORTANT: Payment MUST be done ONLY on the official VTU Internship Portal. Do NOT pay via any external link or third party.',
+    'If you are interested (Official VTU Portal Payment Only):',
+    'Please accept your offer and complete the payment exclusively on the official VTU Internship Portal (https://vtu.internyet.in) within 48 hours.',
+    'Note: Payment must be completed only through the official VTU Internship Portal. Do not make payments through any outside links or third parties.',
     '',
     'If you are not interested:',
-    'You may voluntarily decline your offer so that another interested student can get this opportunity.',
-    `Record decline response: ${declineUrl}`,
+    'You may voluntarily decline your offer so that another interested student can receive this slot:',
+    declineUrl,
     '',
     'Need more time or have questions?',
-    'If you need additional time or have any doubts regarding the internship, please join our official WhatsApp group and connect directly with our team. We will help you with the next steps.',
-    '',
-    `JOIN OUR OFFICIAL WHATSAPP GROUP: ${WHATSAPP_GROUP_URL}`,
-    `Request More Time: ${moreTimeUrl}`,
+    'If you need additional time or have doubts regarding the internship, please join our official WhatsApp group and connect directly with our team:',
+    `Official WhatsApp Group: ${WHATSAPP_GROUP_URL}`,
+    `Mark Interested – Need More Time: ${moreTimeUrl}`,
     '',
     'Important Notice:',
-    'If you neither complete the payment nor respond within 48 hours, EDU YODHA LLP may withdraw your offer through the VTU Internship Portal, subject to applicable portal rules. This will help us manage the available internship opportunities for other interested students.',
+    'If you neither complete the payment on the VTU portal nor respond within 48 hours, EDU YODHA LLP may withdraw your offer through the VTU Internship Portal, subject to applicable portal rules, to allocate the slot to another waiting student.',
     '',
     'Please take action within the given deadline.',
     '',
     'Best regards,',
     'Team EDU YODHA LLP',
     'Website: https://eduyodha.com',
+    'Contact: eduyodha1@gmail.com',
   ].join('\n');
 
   return { html, text };
@@ -195,13 +167,14 @@ export async function sendCampaignEmail(params: {
 }): Promise<void> {
   const transporter = getCampaignTransporter();
   const senderEmail = getCampaignSenderEmail();
+  const replyToEmail = getCampaignReplyToEmail();
   const { html, text } = buildCampaignEmailContent({
     responseToken: params.responseToken,
   });
 
   await transporter.sendMail({
     from: `EDU YODHA LLP <${senderEmail}>`,
-    replyTo: senderEmail,
+    replyTo: replyToEmail,
     to: params.toEmail,
     subject: CAMPAIGN_SUBJECT,
     text,
