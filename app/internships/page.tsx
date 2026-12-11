@@ -27,7 +27,7 @@ export default function InternshipsPage() {
   const [hoveredCard, setHoveredCard] = useState<string | null>(null);
 
   return (
-    <div className="bg-white">
+    <div className="bg-white dark:bg-[#050816]">
       {/* Hero */}
       <section className="bg-gradient-to-br from-[#0f172a] via-[#1e3a8a] to-[#1e40af] py-24 lg:py-32">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
@@ -53,10 +53,10 @@ export default function InternshipsPage() {
       </section>
 
       {/* Info Banner */}
-      <section className="bg-blue-50 border-b border-blue-100 py-4">
+      <section className="bg-blue-50 dark:bg-blue-950/30 border-b border-blue-100 dark:border-slate-800 py-4">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-start gap-3">
-          <Info className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />
-          <p className="text-sm text-blue-700">
+          <Info className="w-5 h-5 text-blue-600 dark:text-cyan-400 mt-0.5 flex-shrink-0" />
+          <p className="text-sm text-blue-700 dark:text-blue-200">
             EDU YODHA LLP is an officially registered company on the{' '}
             <a href="https://vtu.internyet.in" target="_blank" rel="noopener noreferrer" className="font-semibold underline">
               VTU Internship Portal
@@ -69,10 +69,10 @@ export default function InternshipsPage() {
       <section className="py-20 lg:py-28">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-14">
-            <h2 className="text-3xl lg:text-4xl font-bold text-[#0f172a] mb-4">
+            <h2 className="text-3xl lg:text-4xl font-bold text-[#0f172a] dark:text-white mb-4">
               Choose Your Internship Domain
             </h2>
-            <p className="text-slate-500 text-lg max-w-2xl mx-auto">
+            <p className="text-slate-500 dark:text-slate-400 text-lg max-w-2xl mx-auto">
               12 specialized internship programs designed to develop practical, industry-relevant skills.
             </p>
           </div>
@@ -83,35 +83,35 @@ export default function InternshipsPage() {
                 key={intern.slug}
                 onMouseEnter={() => setHoveredCard(intern.slug)}
                 onMouseLeave={() => setHoveredCard(null)}
-                className={`bg-white border rounded-2xl p-6 transition-all duration-300 flex flex-col ${
+                className={`bg-white dark:bg-[#0b1120] border rounded-2xl p-6 transition-all duration-300 flex flex-col ${
                   hoveredCard === intern.slug
-                    ? 'border-[#1e40af] shadow-lg shadow-blue-50 -translate-y-1'
-                    : 'border-slate-200 shadow-sm'
+                    ? 'border-[#1e40af] dark:border-cyan-400 shadow-lg shadow-blue-50 dark:shadow-cyan-500/10 -translate-y-1'
+                    : 'border-slate-200 dark:border-slate-800 shadow-sm'
                 }`}
               >
                 {/* Icon */}
-                <div className="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center text-[#1e40af] mb-4">
+                <div className="w-12 h-12 bg-blue-50 dark:bg-blue-950/60 rounded-xl flex items-center justify-center text-[#1e40af] dark:text-cyan-400 mb-4">
                   {iconMap[intern.icon]}
                 </div>
 
                 {/* Title */}
-                <h3 className="text-lg font-bold text-[#0f172a] mb-2">{intern.title}</h3>
+                <h3 className="text-lg font-bold text-[#0f172a] dark:text-white mb-2">{intern.title}</h3>
 
                 {/* Description */}
-                <p className="text-slate-500 text-sm mb-4 flex-1">{intern.description}</p>
+                <p className="text-slate-500 dark:text-slate-400 text-sm mb-4 flex-1">{intern.description}</p>
 
                 {/* Skills */}
                 <div className="flex flex-wrap gap-1.5 mb-5">
                   {intern.skills.slice(0, 4).map((skill) => (
                     <span
                       key={skill}
-                      className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full"
+                      className="text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-full"
                     >
                       {skill}
                     </span>
                   ))}
                   {intern.skills.length > 4 && (
-                    <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full">
+                    <span className="text-xs bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 px-2 py-0.5 rounded-full">
                       +{intern.skills.length - 4} more
                     </span>
                   )}
@@ -119,7 +119,7 @@ export default function InternshipsPage() {
 
                 {/* Fee badge */}
                 <div className="flex items-center justify-between mb-5">
-                  <span className="text-sm font-semibold text-[#1e40af] bg-blue-50 px-3 py-1 rounded-full">
+                  <span className="text-sm font-semibold text-[#1e40af] dark:text-cyan-300 bg-blue-50 dark:bg-blue-950/60 px-3 py-1 rounded-full">
                     ₹5,000
                   </span>
                   <span className="text-xs text-slate-400">Program Fee</span>
@@ -129,13 +129,13 @@ export default function InternshipsPage() {
                 <div className="flex gap-3">
                   <Link
                     href={`/internships/${intern.slug}`}
-                    className="flex-1 text-center border border-[#1e40af] text-[#1e40af] text-sm font-medium py-2 rounded-lg hover:bg-blue-50 transition-colors"
+                    className="flex-1 text-center border border-[#1e40af] dark:border-cyan-500/60 text-[#1e40af] dark:text-cyan-300 text-sm font-medium py-2 rounded-lg hover:bg-blue-50 dark:hover:bg-cyan-500/10 transition-colors"
                   >
                     View Details
                   </Link>
                   <Link
                     href={`/internships/${intern.slug}#apply`}
-                    className="flex-1 text-center bg-[#0f172a] text-white text-sm font-medium py-2 rounded-lg hover:bg-[#1e3a8a] transition-colors"
+                    className="flex-1 text-center bg-[#0f172a] dark:bg-blue-600 text-white text-sm font-medium py-2 rounded-lg hover:bg-[#1e3a8a] dark:hover:bg-blue-500 transition-colors"
                   >
                     Apply Now
                   </Link>
@@ -147,10 +147,10 @@ export default function InternshipsPage() {
       </section>
 
       {/* CTA */}
-      <section className="bg-slate-50 border-t py-16">
+      <section className="bg-slate-50 dark:bg-[#070b19] border-t dark:border-slate-800 py-16">
         <div className="max-w-4xl mx-auto px-4 text-center">
-          <h3 className="text-2xl font-bold text-[#0f172a] mb-3">Have Questions?</h3>
-          <p className="text-slate-500 mb-6">
+          <h3 className="text-2xl font-bold text-[#0f172a] dark:text-white mb-3">Have Questions?</h3>
+          <p className="text-slate-500 dark:text-slate-400 mb-6">
             Reach out to us for any queries regarding our internship programs.
           </p>
           <Link

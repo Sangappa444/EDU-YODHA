@@ -271,28 +271,28 @@ export default function NotesPage() {
   // ─── RENDER ────────────────────────────────────────────────────────────────
 
   if (step === 'processing') return (
-    <main className="min-h-screen bg-white flex items-center justify-center px-4">
+    <main className="min-h-screen bg-white dark:bg-[#050816] flex items-center justify-center px-4">
       <div className="text-center max-w-sm">
-        <Loader2 className="w-14 h-14 text-[#1e40af] animate-spin mx-auto mb-6" />
-        <h2 className="text-2xl font-bold text-[#0f172a] mb-2">Processing Payment…</h2>
-        <p className="text-slate-500">Please wait while we verify your payment and set up your access.</p>
+        <Loader2 className="w-14 h-14 text-[#1e40af] dark:text-cyan-400 animate-spin mx-auto mb-6" />
+        <h2 className="text-2xl font-bold text-[#0f172a] dark:text-white mb-2">Processing Payment…</h2>
+        <p className="text-slate-500 dark:text-slate-400">Please wait while we verify your payment and set up your access.</p>
       </div>
     </main>
   );
 
   if (step === 'success') return (
-    <main className="min-h-screen bg-white flex items-center justify-center px-4">
+    <main className="min-h-screen bg-white dark:bg-[#050816] flex items-center justify-center px-4">
       <div className="max-w-md w-full text-center">
-        <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-6">
-          <CheckCircle2 className="w-10 h-10 text-green-600" />
+        <div className="w-20 h-20 rounded-full bg-green-100 dark:bg-emerald-500/15 flex items-center justify-center mx-auto mb-6">
+          <CheckCircle2 className="w-10 h-10 text-green-600 dark:text-emerald-400" />
         </div>
-        <h2 className="text-3xl font-bold text-[#0f172a] mb-3">Your Notes Are Ready!</h2>
-        <p className="text-slate-500 mb-2">
-          <strong>{selectedProduct?.name}</strong> access has been granted to:
+        <h2 className="text-3xl font-bold text-[#0f172a] dark:text-white mb-3">Your Notes Are Ready!</h2>
+        <p className="text-slate-500 dark:text-slate-300 mb-2">
+          <strong className="dark:text-white">{selectedProduct?.name}</strong> access has been granted to:
         </p>
-        <p className="text-[#1e40af] font-semibold mb-6">{form.googleEmail}</p>
-        <p className="text-sm text-slate-500 mb-6">
-          An email with instructions has been sent to <strong>{form.studentEmail}</strong>.
+        <p className="text-[#1e40af] dark:text-cyan-400 font-semibold mb-6">{form.googleEmail}</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
+          An email with instructions has been sent to <strong className="dark:text-white">{form.studentEmail}</strong>.
         </p>
         <a
           href={driveFolderUrl}
@@ -320,13 +320,13 @@ export default function NotesPage() {
   );
 
   if (step === 'pending-access') return (
-    <main className="min-h-screen bg-white flex items-center justify-center px-4">
+    <main className="min-h-screen bg-white dark:bg-[#050816] flex items-center justify-center px-4">
       <div className="max-w-md w-full text-center">
-        <div className="w-20 h-20 rounded-full bg-blue-100 flex items-center justify-center mx-auto mb-6">
-          <Loader2 className="w-10 h-10 text-[#1e40af]" />
+        <div className="w-20 h-20 rounded-full bg-blue-100 dark:bg-blue-950/60 flex items-center justify-center mx-auto mb-6">
+          <Loader2 className="w-10 h-10 text-[#1e40af] dark:text-cyan-400" />
         </div>
-        <h2 className="text-2xl font-bold text-[#0f172a] mb-3">Payment Successful!</h2>
-        <p className="text-slate-500 mb-6">Your study materials are being prepared and checked automatically every few seconds…</p>
+        <h2 className="text-2xl font-bold text-[#0f172a] dark:text-white mb-3">Payment Successful!</h2>
+        <p className="text-slate-500 dark:text-slate-300 mb-6">Your study materials are being prepared and checked automatically every few seconds…</p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <button
             onClick={checkAccessStatus}
@@ -367,33 +367,33 @@ export default function NotesPage() {
 
   // ─── CHECKOUT STEP ─────────────────────────────────────────────────────────
   if (step === 'checkout' && selectedProduct) return (
-    <main className="min-h-screen bg-white">
-      <section className="bg-[#0f172a] py-16 px-4 text-center">
+    <main className="min-h-screen bg-white dark:bg-[#050816]">
+      <section className="bg-gradient-to-br from-[#0f172a] via-[#111c3a] to-[#172554] py-16 px-4 text-center">
         <div className="max-w-2xl mx-auto">
           <h1 className="text-3xl md:text-4xl font-bold text-white mb-3">Complete Your Purchase</h1>
-          <p className="text-slate-400">You are purchasing: <span className="text-white font-semibold">{selectedProduct.name}</span></p>
+          <p className="text-slate-300">You are purchasing: <span className="text-cyan-300 font-semibold">{selectedProduct.name}</span></p>
         </div>
       </section>
 
       <section className="py-12 px-4">
         <div className="max-w-lg mx-auto">
           {/* Product Summary */}
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 mb-8">
+          <div className="bg-slate-50 dark:bg-[#0b1120] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 mb-8">
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-semibold text-[#0f172a] text-lg">{selectedProduct.name}</p>
-                <p className="text-slate-500 text-sm mt-1">{selectedProduct.description}</p>
+                <p className="font-semibold text-[#0f172a] dark:text-white text-lg">{selectedProduct.name}</p>
+                <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">{selectedProduct.description}</p>
               </div>
               <div className="text-right">
-                <p className="text-2xl font-bold text-[#1e40af]">₹{selectedProduct.price}</p>
+                <p className="text-2xl font-bold text-[#1e40af] dark:text-cyan-400">₹{selectedProduct.price}</p>
               </div>
             </div>
           </div>
 
           {/* Important Notice */}
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 flex gap-3">
-            <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
-            <p className="text-sm text-amber-800">
+          <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-xl p-4 mb-6 flex gap-3">
+            <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+            <p className="text-sm text-amber-800 dark:text-amber-200">
               <strong>Important:</strong> Please enter the correct Google account email. Your purchased study materials will automatically be shared with this account after successful payment.
             </p>
           </div>
@@ -413,7 +413,7 @@ export default function NotesPage() {
                   : null;
               return (
               <div key={field.id}>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
                   {field.label} {field.required && <span className="text-red-500">*</span>}
                 </label>
                 <input
@@ -427,8 +427,8 @@ export default function NotesPage() {
                     }
                   }}
                   placeholder={field.placeholder}
-                  className={`w-full border rounded-xl px-4 py-3 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30 ${
-                    formErrors[field.id] ? 'border-red-400 bg-red-50' : 'border-slate-300'
+                  className={`w-full border rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-white bg-white dark:bg-[#0b1120] focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30 dark:focus:ring-cyan-400/30 ${
+                    formErrors[field.id] ? 'border-red-400 bg-red-50 dark:bg-red-950/30' : 'border-slate-300 dark:border-slate-700'
                   }`}
                 />
                 {liveEmailCheck?.suggestion && (
@@ -482,14 +482,15 @@ export default function NotesPage() {
 
   // ─── BROWSE / PRODUCT LISTING ───────────────────────────────────────────────
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-white dark:bg-[#050816]">
       {/* Scroll anchor — focused product snaps here */}
       <div ref={topRef} />
 
       {/* Hero */}
-      <section className="bg-[#0f172a] py-20 px-4 text-center">
-        <div className="max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 bg-[#1e40af]/20 text-[#60a5fa] text-sm px-4 py-1.5 rounded-full mb-6">
+      <section className="relative bg-gradient-to-br from-[#0f172a] via-[#111c3a] to-[#172554] dark:from-[#050816] dark:via-[#0a122e] dark:to-[#0f172a] py-20 px-4 text-center overflow-hidden">
+        <div className="absolute inset-0 antigravity-grid opacity-35 pointer-events-none" aria-hidden="true" />
+        <div className="relative max-w-3xl mx-auto">
+          <div className="inline-flex items-center gap-2 bg-cyan-500/15 border border-cyan-400/25 text-cyan-300 text-sm px-4 py-1.5 rounded-full mb-6">
             <BookOpen className="w-4 h-4" /> EDU YODHA Study Materials
           </div>
           <h1 className="text-4xl md:text-5xl font-bold text-white mb-4">Purchase Study Notes</h1>
@@ -506,7 +507,7 @@ export default function NotesPage() {
       </section>
 
       {/* How it Works */}
-      <section className="py-10 px-4 bg-slate-50 border-b border-slate-200">
+      <section className="py-10 px-4 bg-slate-50 dark:bg-[#070b19] border-b border-slate-200 dark:border-slate-800">
         <div className="max-w-4xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
           {[
             { step: '1', text: 'Select a subject' },
@@ -515,8 +516,8 @@ export default function NotesPage() {
             { step: '4', text: 'Access notes instantly' },
           ].map(s => (
             <div key={s.step}>
-              <div className="w-10 h-10 rounded-full bg-[#1e40af] text-white font-bold text-lg flex items-center justify-center mx-auto mb-3">{s.step}</div>
-              <p className="text-sm text-slate-600 font-medium">{s.text}</p>
+              <div className="w-10 h-10 rounded-full bg-gradient-to-r from-[#2563eb] to-[#06b6d4] text-white font-bold text-lg flex items-center justify-center mx-auto mb-3 shadow-sm">{s.step}</div>
+              <p className="text-sm text-slate-600 dark:text-slate-300 font-medium">{s.text}</p>
             </div>
           ))}
         </div>
@@ -542,30 +543,30 @@ export default function NotesPage() {
               <div
                 ref={el => { productRefs.current[product._id] = el; }}
                 onClick={() => !featured && focusProduct(product)}
-                className={`bg-white border rounded-2xl transition-all group ${
+                className={`bg-white dark:bg-[#0b1120] border rounded-2xl transition-all group ${
                   featured
-                    ? 'border-[#1e40af] shadow-xl shadow-blue-100 p-8'
-                    : 'border-slate-200 hover:shadow-lg hover:border-[#1e40af]/30 p-6 cursor-pointer'
+                    ? 'border-[#1e40af] dark:border-cyan-500 shadow-xl shadow-blue-100 dark:shadow-cyan-500/10 p-8'
+                    : 'border-slate-200 dark:border-slate-800 hover:shadow-lg hover:border-[#1e40af]/40 dark:hover:border-cyan-500/40 p-6 cursor-pointer'
                 }`}
               >
                 <div className={`flex items-start gap-4 ${featured ? 'mb-6' : 'mb-4'}`}>
-                  <div className={`rounded-xl bg-[#1e40af]/10 flex items-center justify-center shrink-0 group-hover:bg-[#1e40af]/20 transition-colors ${featured ? 'w-16 h-16' : 'w-12 h-12'}`}>
-                    <BookOpen className={`text-[#1e40af] ${featured ? 'w-8 h-8' : 'w-6 h-6'}`} />
+                  <div className={`rounded-xl bg-[#1e40af]/10 dark:bg-cyan-500/10 flex items-center justify-center shrink-0 group-hover:bg-[#1e40af]/20 transition-colors ${featured ? 'w-16 h-16' : 'w-12 h-12'}`}>
+                    <BookOpen className={`text-[#1e40af] dark:text-cyan-400 ${featured ? 'w-8 h-8' : 'w-6 h-6'}`} />
                   </div>
                   <div className="flex-1 min-w-0">
                     {featured && (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1e40af] bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full mb-2">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1e40af] dark:text-cyan-300 bg-blue-50 dark:bg-cyan-500/10 border border-blue-200 dark:border-cyan-500/30 px-2.5 py-1 rounded-full mb-2">
                         📌 Selected
                       </span>
                     )}
-                    <h3 className={`font-bold text-[#0f172a] ${featured ? 'text-2xl mb-2' : 'text-lg mb-1'}`}>{product.name}</h3>
-                    <p className="text-slate-500 text-sm leading-relaxed">{product.description}</p>
+                    <h3 className={`font-bold text-[#0f172a] dark:text-white ${featured ? 'text-2xl mb-2' : 'text-lg mb-1'}`}>{product.name}</h3>
+                    <p className="text-slate-500 dark:text-slate-400 text-sm leading-relaxed">{product.description}</p>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <span className={`font-bold text-[#1e40af] ${featured ? 'text-3xl' : 'text-2xl'}`}>₹{product.price}</span>
+                    <span className={`font-bold text-[#1e40af] dark:text-cyan-400 ${featured ? 'text-3xl' : 'text-2xl'}`}>₹{product.price}</span>
                     <button
                       onClick={e => {
                         e.stopPropagation();
@@ -576,8 +577,8 @@ export default function NotesPage() {
                       }}
                       className={`flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border transition-all ${
                         copiedProductId === product._id
-                          ? 'bg-green-50 border-green-300 text-green-600'
-                          : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-blue-50 hover:border-blue-200 hover:text-[#1e40af]'
+                          ? 'bg-green-50 dark:bg-emerald-950/60 border-green-300 dark:border-emerald-700 text-green-600 dark:text-emerald-300'
+                          : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:border-blue-200 hover:text-[#1e40af]'
                       }`}
                     >
                       {copiedProductId === product._id
@@ -663,15 +664,15 @@ export default function NotesPage() {
 
             // ── Normal view — all categories ─────────────────────────────
             const categories: { key: 'engineering' | 'kea' | 'others'; label: string; icon: React.ReactNode; color: string }[] = [
-              { key: 'engineering', label: '🎓 Engineering EDU YODHA Notes', icon: <GraduationCap className="w-5 h-5" />, color: 'text-blue-700 border-blue-200 bg-blue-50' },
-              { key: 'kea', label: '📋 KEA Exams', icon: <FileText className="w-5 h-5" />, color: 'text-purple-700 border-purple-200 bg-purple-50' },
-              { key: 'others', label: '📁 Others', icon: <FolderOpen className="w-5 h-5" />, color: 'text-slate-700 border-slate-200 bg-slate-50' },
+              { key: 'engineering', label: '🎓 Engineering EDU YODHA Notes', icon: <GraduationCap className="w-5 h-5" />, color: 'text-blue-700 dark:text-cyan-300 border-blue-200 dark:border-cyan-500/30 bg-blue-50 dark:bg-blue-950/40' },
+              { key: 'kea', label: '📋 KEA Exams', icon: <FileText className="w-5 h-5" />, color: 'text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-500/30 bg-purple-50 dark:bg-purple-950/40' },
+              { key: 'others', label: '📁 Others', icon: <FolderOpen className="w-5 h-5" />, color: 'text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900' },
             ];
 
             return (
               <div>
-                <h2 className="text-2xl font-bold text-[#0f172a] mb-2 text-center">Available Study Materials</h2>
-                <p className="text-slate-500 text-center mb-8">Click on any subject to purchase and get instant access.</p>
+                <h2 className="text-2xl font-bold text-[#0f172a] dark:text-white mb-2 text-center">Available Study Materials</h2>
+                <p className="text-slate-500 dark:text-slate-400 text-center mb-8">Click on any subject to purchase and get instant access.</p>
 
                 {/* Category Tabs */}
                 <div className="flex flex-wrap justify-center gap-3 mb-10">
@@ -683,11 +684,13 @@ export default function NotesPage() {
                     <button key={cat.key}
                       onClick={() => setActiveCategory(cat.key as typeof activeCategory)}
                       className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-semibold text-sm transition-all ${
-                        activeCategory === cat.key ? 'bg-[#1e40af] text-white shadow-lg shadow-blue-200' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        activeCategory === cat.key
+                          ? 'bg-gradient-to-r from-[#2563eb] to-[#0891b2] text-white shadow-lg shadow-blue-500/20'
+                          : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-transparent dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800'
                       }`}
                     >
                       {cat.icon} {cat.label}
-                      <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeCategory === cat.key ? 'bg-white/20' : 'bg-slate-200'}`}>
+                      <span className={`text-xs px-1.5 py-0.5 rounded-full ${activeCategory === cat.key ? 'bg-white/20' : 'bg-slate-200 dark:bg-slate-800'}`}>
                         {cat.key === 'all' ? products.length : products.filter(p => p.category === cat.key).length}
                       </span>
                     </button>
@@ -717,10 +720,10 @@ export default function NotesPage() {
       </section>
 
       {/* Trust Footer */}
-      <section className="py-10 px-4 bg-slate-50 border-t border-slate-200">
-        <div className="max-w-4xl mx-auto text-center text-slate-500 text-sm">
+      <section className="py-10 px-4 bg-slate-50 dark:bg-[#070b19] border-t border-slate-200 dark:border-slate-800">
+        <div className="max-w-4xl mx-auto text-center text-slate-500 dark:text-slate-400 text-sm">
           <p>🔒 Secure payment via Razorpay &nbsp;·&nbsp; 📂 Instant Google Drive access &nbsp;·&nbsp; 📧 Email confirmation included</p>
-          <p className="mt-2">Questions? Contact us at <a href="mailto:eduyodha1@gmail.com" className="text-[#1e40af] hover:underline">eduyodha1@gmail.com</a></p>
+          <p className="mt-2">Questions? Contact us at <a href="mailto:eduyodha1@gmail.com" className="text-[#1e40af] dark:text-cyan-400 hover:underline">eduyodha1@gmail.com</a></p>
         </div>
       </section>
     </main>

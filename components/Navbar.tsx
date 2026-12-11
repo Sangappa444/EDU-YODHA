@@ -59,8 +59,8 @@ export default function Navbar() {
         className={cn(
           "sticky top-0 z-50 w-full transition-all duration-300",
           scrolled
-            ? "bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-md shadow-sm border-b border-slate-100 dark:border-slate-800"
-            : "bg-white/80 dark:bg-[#0f172a]/80 backdrop-blur-sm"
+            ? "bg-white/90 dark:bg-[#050816]/90 backdrop-blur-xl shadow-sm border-b border-slate-200/70 dark:border-slate-800/80"
+            : "bg-white/75 dark:bg-[#050816]/75 backdrop-blur-md border-b border-transparent dark:border-slate-900/60"
         )}
       >
         <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -106,10 +106,10 @@ export default function Navbar() {
                     href={link.href}
                     prefetch={false}
                     className={cn(
-                      "px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200",
+                      "px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors duration-200 whitespace-nowrap",
                       isActive
-                        ? "text-[#1e40af] bg-blue-50 dark:bg-blue-950 font-semibold"
-                        : "text-slate-600 dark:text-slate-300 hover:text-[#0f172a] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800"
+                        ? "text-[#1e40af] dark:text-cyan-300 bg-blue-50 dark:bg-blue-950/70 font-semibold"
+                        : "text-slate-600 dark:text-slate-300 hover:text-[#0f172a] dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/70"
                     )}
                   >
                     {link.label}
@@ -124,9 +124,9 @@ export default function Navbar() {
               <Link
                 href="/internships"
                 prefetch={false}
-                className="inline-flex items-center px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#0f172a] dark:bg-[#1e40af] hover:bg-[#1e293b] dark:hover:bg-[#1e3a8a] transition-all duration-200 shadow-sm hover:shadow-md"
+                className="inline-flex items-center px-4 py-2 rounded-full text-xs font-semibold text-white bg-gradient-to-r from-[#2563eb] via-[#1d4ed8] to-[#4f46e5] hover:opacity-95 transition-all duration-200 shadow-sm hover:shadow-blue-500/25 whitespace-nowrap"
               >
-                Explore Our Programs
+                Explore Programs
               </Link>
             </div>
 

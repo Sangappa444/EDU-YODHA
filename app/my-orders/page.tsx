@@ -179,9 +179,9 @@ export default function MyOrdersPage() {
   }
 
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-white dark:bg-[#050816]">
       {/* Header */}
-      <section className="bg-[#0f172a] py-16 px-4 text-center">
+      <section className="bg-gradient-to-br from-[#0f172a] via-[#111c3a] to-[#172554] dark:from-[#050816] dark:via-[#0a122e] dark:to-[#0f172a] py-16 px-4 text-center">
         <div className="max-w-2xl mx-auto">
           <div className="inline-flex items-center gap-2 bg-[#1e40af]/20 text-[#60a5fa] text-sm px-4 py-1.5 rounded-full mb-5">
             <Package className="w-4 h-4" /> My Purchased Notes
@@ -194,7 +194,7 @@ export default function MyOrdersPage() {
       </section>
 
       {/* Search Box */}
-      <section className="py-10 px-4 bg-slate-50 border-b border-slate-200">
+      <section className="py-10 px-4 bg-slate-50 dark:bg-[#070b19] border-b border-slate-200 dark:border-slate-800">
         <div className="max-w-xl mx-auto">
           <form onSubmit={handleLookup} className="flex flex-col sm:flex-row gap-3">
             <input
@@ -203,7 +203,7 @@ export default function MyOrdersPage() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter your email (payment or Google Drive email)"
               required
-              className="flex-1 px-4 py-3 rounded-xl border border-slate-300 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#1e40af] focus:ring-2 focus:ring-[#1e40af]/20 text-sm bg-white"
+              className="flex-1 px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#1e40af] dark:focus:border-cyan-400 focus:ring-2 focus:ring-[#1e40af]/20 text-sm bg-white dark:bg-[#0b1120]"
             />
             <button
               type="submit"
@@ -246,7 +246,7 @@ export default function MyOrdersPage() {
               </p>
               <div className="space-y-5">
                 {orders.map((order) => (
-                  <div key={order.orderId} className="bg-white border border-slate-200 rounded-2xl shadow-sm hover:shadow-md transition-all overflow-hidden">
+                  <div key={order.orderId} className="bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm hover:shadow-md transition-all overflow-hidden">
 
                     {/* Order Card Header */}
                     <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-5">
@@ -265,7 +265,7 @@ export default function MyOrdersPage() {
                             </span>
                           )}
                         </div>
-                        <h3 className="text-[#0f172a] font-semibold text-sm leading-snug line-clamp-2">{order.productName}</h3>
+                        <h3 className="text-[#0f172a] dark:text-white font-semibold text-sm leading-snug line-clamp-2">{order.productName}</h3>
                         <p className="text-slate-400 text-xs mt-1">📅 {formatDate(order.purchasedAt)} · ₹{order.price}</p>
                       </div>
                       <div className="flex items-center gap-2 flex-shrink-0">

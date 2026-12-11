@@ -36,7 +36,7 @@ export default function MobileAppPage() {
   }
 
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-white dark:bg-[#050816]">
       {/* Hero */}
       <section className="bg-gradient-to-br from-[#0f172a] via-[#172554] to-[#1e40af] text-white py-20 px-4">
         <div className="max-w-5xl mx-auto grid md:grid-cols-12 gap-10 items-center">
@@ -137,36 +137,36 @@ export default function MobileAppPage() {
       </section>
 
       {/* Install Guide */}
-      <section className="py-16 px-4 bg-slate-50">
+      <section className="py-16 px-4 bg-slate-50 dark:bg-[#070b19]">
         <div className="max-w-4xl mx-auto">
           <div className="text-center mb-10">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#0f172a] mb-2">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#0f172a] dark:text-white mb-2">
               How to Install on Your Phone
             </h2>
-            <p className="text-slate-600 text-sm">
+            <p className="text-slate-600 dark:text-slate-300 text-sm">
               Choose either the direct Android APK download or Chrome&apos;s built-in Install App option.
             </p>
           </div>
 
           <div className="grid md:grid-cols-2 gap-6">
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#1e40af] flex items-center justify-center">
+            <div className="bg-white dark:bg-[#0b1120] rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#1e40af] dark:text-cyan-400 flex items-center justify-center">
                 <Smartphone className="w-5 h-5" />
               </div>
-              <h3 className="text-lg font-bold text-[#0f172a]">Method 1: Android APK (`eduyodha.apk`)</h3>
-              <ol className="text-sm text-slate-600 space-y-2 list-decimal pl-5">
-                <li>Tap <strong>Download Official APK</strong> above to download <code className="text-xs bg-slate-100 px-1.5 py-0.5 rounded">EDU-YODHA-Official.apk</code>.</li>
+              <h3 className="text-lg font-bold text-[#0f172a] dark:text-white">Method 1: Android APK (`eduyodha.apk`)</h3>
+              <ol className="text-sm text-slate-600 dark:text-slate-300 space-y-2 list-decimal pl-5">
+                <li>Tap <strong>Download Official APK</strong> above to download <code className="text-xs bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">EDU-YODHA-Official.apk</code>.</li>
                 <li>Open the downloaded file from your notification bar or Downloads folder.</li>
                 <li>If prompted, tap <strong>Settings → Allow from this source</strong>, then tap <strong>Install</strong>.</li>
               </ol>
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-cyan-50 text-[#0891b2] flex items-center justify-center">
+            <div className="bg-white dark:bg-[#0b1120] rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-3">
+              <div className="w-10 h-10 rounded-xl bg-cyan-50 dark:bg-cyan-950/60 text-[#0891b2] dark:text-cyan-300 flex items-center justify-center">
                 <Globe className="w-5 h-5" />
               </div>
-              <h3 className="text-lg font-bold text-[#0f172a]">Method 2: Chrome / iPhone Instant App</h3>
-              <ol className="text-sm text-slate-600 space-y-2 list-decimal pl-5">
+              <h3 className="text-lg font-bold text-[#0f172a] dark:text-white">Method 2: Chrome / iPhone Instant App</h3>
+              <ol className="text-sm text-slate-600 dark:text-slate-300 space-y-2 list-decimal pl-5">
                 <li>Open <strong>https://eduyodha.com</strong> in Google Chrome (Android) or Safari (iPhone).</li>
                 <li>Tap the browser menu (<strong>⋮</strong> on Chrome or <strong>Share</strong> on Safari).</li>
                 <li>Tap <strong>Install app</strong> / <strong>Add to Home screen</strong> for instant app launch.</li>

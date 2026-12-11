@@ -47,17 +47,17 @@ const platforms: Platform[] = [
 
 export default function PlatformsSection() {
   return (
-    <section className="py-20 lg:py-28 bg-slate-50">
+    <section className="py-20 lg:py-28 bg-slate-50 dark:bg-[#070b19]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="max-w-2xl mb-14">
           <p className="text-sm font-semibold uppercase tracking-widest text-[#06b6d4] mb-3">
             Digital Presence
           </p>
-          <h2 className="text-3xl sm:text-4xl font-bold text-[#0f172a] leading-tight mb-4">
+          <h2 className="text-3xl sm:text-4xl font-bold text-[#0f172a] dark:text-white leading-tight mb-4">
             Our Digital Platforms
           </h2>
-          <p className="text-slate-600 text-lg leading-relaxed">
+          <p className="text-slate-600 dark:text-slate-300 text-lg leading-relaxed">
             EDU YODHA operates multiple digital platforms, each designed to
             serve a specific segment of learners, students, and professionals.
           </p>
@@ -68,22 +68,22 @@ export default function PlatformsSection() {
           {platforms.map(({ name, description, url, urlLabel, tag, whatsappChannel }) => (
             <div
               key={name}
-              className="bg-white border border-slate-200 rounded-xl p-7 flex flex-col gap-5 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+              className="bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-slate-800 rounded-xl p-7 flex flex-col gap-5 hover:shadow-md hover:border-blue-400 dark:hover:border-cyan-500/40 hover:-translate-y-0.5 transition-all duration-200"
             >
               {/* Icon + Tag */}
               <div className="flex items-start justify-between">
-                <div className="w-11 h-11 rounded-xl bg-[#0f172a] flex items-center justify-center">
-                  <Globe className="w-5 h-5 text-white" />
+                <div className="w-11 h-11 rounded-xl bg-[#0f172a] dark:bg-blue-950 flex items-center justify-center">
+                  <Globe className="w-5 h-5 text-white dark:text-cyan-300" />
                 </div>
-                <span className="text-xs font-semibold uppercase tracking-wide text-[#1e40af] bg-blue-50 px-2.5 py-1 rounded-full">
+                <span className="text-xs font-semibold uppercase tracking-wide text-[#1e40af] dark:text-cyan-300 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-1 rounded-full">
                   {tag}
                 </span>
               </div>
 
               {/* Name & Description */}
               <div>
-                <h3 className="text-lg font-bold text-[#0f172a] mb-2">{name}</h3>
-                <p className="text-sm text-slate-500 leading-relaxed">{description}</p>
+                <h3 className="text-lg font-bold text-[#0f172a] dark:text-white mb-2">{name}</h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{description}</p>
               </div>
 
               {/* CTAs */}
