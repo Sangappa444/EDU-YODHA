@@ -31,9 +31,12 @@ export default function InternshipsPage() {
       {/* Hero */}
       <section className="bg-gradient-to-br from-[#0f172a] via-[#1e3a8a] to-[#1e40af] py-24 lg:py-32">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <span className="inline-block text-xs font-semibold uppercase tracking-widest text-cyan-400 mb-4">
-            Internship Programs
-          </span>
+          <div className="inline-flex items-center gap-2.5 bg-white/10 border border-white/20 backdrop-blur-sm rounded-full px-4 py-1.5 mb-5">
+            <img src="/vtu-logo.png" alt="VTU Belagavi" className="w-6 h-6 rounded-full bg-white object-contain" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
+              VTU Internship Portal Approved Company
+            </span>
+          </div>
           <h1 className="text-4xl lg:text-6xl font-bold text-white mb-6 leading-tight">
             Build Skills. Gain Experience.{' '}
             <span className="text-cyan-400">Shape Your Future.</span>
@@ -54,8 +57,10 @@ export default function InternshipsPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-start gap-3">
           <Info className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />
           <p className="text-sm text-blue-700">
-            Program details, timeline, and project assignments are shared after enrollment. 
-            The ₹5,000 fee is the program participation fee.
+            EDU YODHA LLP is an officially registered company on the{' '}
+            <a href="https://vtu.internyet.in" target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+              VTU Internship Portal
+            </a>. Program details, timeline, and project assignments are shared after enrollment (₹5,000 program participation fee).
           </p>
         </div>
       </section>

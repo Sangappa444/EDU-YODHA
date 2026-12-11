@@ -9,6 +9,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/about`, priority: 0.9, changeFrequency: 'monthly' as const },
     { url: `${base}/services`, priority: 0.9, changeFrequency: 'monthly' as const },
     { url: `${base}/internships`, priority: 0.95, changeFrequency: 'weekly' as const },
+    { url: `${base}/notes`, priority: 0.9, changeFrequency: 'weekly' as const },
+    { url: `${base}/app`, priority: 0.85, changeFrequency: 'monthly' as const },
     { url: `${base}/career-guide`, priority: 0.9, changeFrequency: 'monthly' as const },
     { url: `${base}/learning`, priority: 0.8, changeFrequency: 'monthly' as const },
     { url: `${base}/careers`, priority: 0.8, changeFrequency: 'weekly' as const },

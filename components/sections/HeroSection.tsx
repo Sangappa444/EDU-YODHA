@@ -26,9 +26,13 @@ export default function HeroSection() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.1 }}
           >
-            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-slate-500 text-xs font-medium">
-              <CheckCircle className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-              An Officially Registered LLP | MSME Registered
+            <span className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 shadow-xs text-slate-700 text-xs font-semibold">
+              <img
+                src="/vtu-logo.png"
+                alt="VTU Belagavi"
+                className="w-5 h-5 rounded-full object-contain shrink-0"
+              />
+              <span>MCA LLP &amp; MSME Registered · VTU Internship Approved Company</span>
             </span>
           </motion.div>
 
@@ -61,17 +65,23 @@ export default function HeroSection() {
             className="flex flex-col sm:flex-row gap-3 pt-2"
           >
             <Link
-              href="/services"
+              href="/internships"
               className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-[#0f172a] text-white text-sm font-semibold hover:bg-[#1e293b] transition-colors duration-200"
             >
-              Explore Our Services
+              VTU Internships
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link
-              href="/contact"
+              href="/services"
               className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg border-2 border-[#0f172a] text-[#0f172a] text-sm font-semibold hover:bg-slate-50 transition-colors duration-200"
             >
-              Partner With Us
+              Our Services
+            </Link>
+            <Link
+              href="/app"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-blue-50 border border-blue-200 text-[#1e40af] text-sm font-semibold hover:bg-blue-100 transition-colors duration-200"
+            >
+              Get Android App
             </Link>
           </motion.div>
         </motion.div>

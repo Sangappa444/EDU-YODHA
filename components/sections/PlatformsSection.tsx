@@ -30,10 +30,18 @@ const platforms: Platform[] = [
   {
     name: 'EDU YODHA',
     description:
-      'The main EDU YODHA platform connecting students with internship programs, skill development resources, and career opportunities across India.',
+      'The main EDU YODHA platform connecting students with VTU-aligned internship programs, study materials, and career opportunities across India.',
     url: 'https://eduyodha.com',
     urlLabel: 'eduyodha.com',
     tag: 'Main Platform',
+  },
+  {
+    name: 'EDU YODHA Android App',
+    description:
+      'Official EDU YODHA LLP mobile app (APK & Installable Web App) for quick access to study notes, VTU internships, and My Orders.',
+    url: '/app',
+    urlLabel: 'Download Official APK',
+    tag: 'Android App',
   },
 ];
 
@@ -56,7 +64,7 @@ export default function PlatformsSection() {
         </div>
 
         {/* Platform Cards */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {platforms.map(({ name, description, url, urlLabel, tag, whatsappChannel }) => (
             <div
               key={name}

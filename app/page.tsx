@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import HeroSection from '@/components/sections/HeroSection';
+import VtuRecognitionSection from '@/components/sections/VtuRecognitionSection';
 import StatsSection from '@/components/sections/StatsSection';
 import AboutPreview from '@/components/sections/AboutPreview';
 import ServicesGrid from '@/components/sections/ServicesGrid';
@@ -17,6 +18,7 @@ export default function Home() {
   return (
     <>
       <HeroSection />
+      <VtuRecognitionSection />
       <StatsSection />
       <AboutPreview />
       <ServicesGrid />

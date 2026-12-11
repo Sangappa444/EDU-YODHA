@@ -26,6 +26,7 @@ const columns: FooterColumn[] = [
     heading: "Programs",
     links: [
       { label: "Internships", href: "/internships" },
+      { label: "Android App (APK)", href: "/app" },
       { label: "Career Guide", href: "/career-guide" },
       { label: "Learning", href: "/learning" },
       { label: "Skill Development", href: "/services#skill-development" },
@@ -150,9 +151,10 @@ export default function Footer() {
             <p className="text-xs text-slate-500">
               &copy; 2026 EDU YODHA LLP. All Rights Reserved.
             </p>
-            <p className="text-xs text-slate-600">
-              Registered in India &middot; Karnataka
-            </p>
+            <div className="flex items-center gap-2 text-xs text-slate-400">
+              <img src="/vtu-logo.png" alt="VTU Belagavi" className="w-5 h-5 rounded-full object-contain bg-white" />
+              <span>VTU Internship Approved Company &middot; Registered in Karnataka, India</span>
+            </div>
           </div>
         </div>
       </div>

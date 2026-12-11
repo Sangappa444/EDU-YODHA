@@ -39,6 +39,12 @@ const teamRoles = [
 
 const credentials = [
   {
+    title: 'VTU Internship Approved',
+    description:
+      'Approved company on the VTU Internship Portal (Visvesvaraya Technological University, Belagavi), mentoring engineering students across Karnataka.',
+    logo: '/vtu-logo.png',
+  },
+  {
     title: 'MCA/LLP Registration',
     description:
       'EDU YODHA LLP is officially incorporated under the Ministry of Corporate Affairs, Government of India.',
@@ -52,6 +58,7 @@ const credentials = [
     title: 'Official Company',
     description:
       'EDU YODHA LLP operates as a legally registered limited liability partnership in India.',
+    logo: '/eduyodha-logo.jpg',
   },
 ]
 
@@ -164,13 +171,17 @@ export default function AboutPage() {
           <p className="text-slate-500 text-center mb-10">
             EDU YODHA LLP is a legally registered and compliant entity.
           </p>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-            {credentials.map(({ title, description }) => (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+            {credentials.map(({ title, description, logo }) => (
               <div
                 key={title}
                 className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 hover:shadow-md transition-shadow"
               >
-                <CheckCircle className="w-8 h-8 text-green-500 mb-4" />
+                {logo ? (
+                  <img src={logo} alt={title} className="w-10 h-10 object-contain rounded-lg mb-4" />
+                ) : (
+                  <CheckCircle className="w-8 h-8 text-green-500 mb-4" />
+                )}
                 <h3 className="text-lg font-semibold text-[#0f172a] mb-2">{title}</h3>
                 <p className="text-slate-600 text-sm leading-relaxed">{description}</p>
               </div>
