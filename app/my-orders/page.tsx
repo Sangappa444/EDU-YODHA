@@ -147,6 +147,7 @@ export default function MyOrdersPage() {
       </head>
       <body>
         <div class="header">
+          <img src="https://eduyodha.com/eduyodha-logo.jpg" alt="EDU YODHA LLP" width="64" style="display:block;margin:0 auto 10px;border-radius:10px;" />
           <h1>EDU YODHA LLP</h1>
           <p>Innov8, Prestige Tech Platina, Bengaluru, Karnataka, India</p>
           <p>eduyodha1@gmail.com | www.eduyodha.com</p>

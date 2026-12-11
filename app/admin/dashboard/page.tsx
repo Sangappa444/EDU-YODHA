@@ -123,6 +123,11 @@ export default function AdminDashboard() {
       {/* Top Nav */}
       <nav className="bg-[#0f172a] px-6 py-4 flex items-center justify-between sticky top-0 z-10">
         <div className="flex items-center gap-3">
+          <img
+            src="/eduyodha-logo.jpg"
+            alt="EDU YODHA LLP"
+            className="w-8 h-8 rounded-lg object-contain bg-white p-0.5"
+          />
           <span className="text-white font-bold text-lg">EDU YODHA</span>
           <span className="text-slate-400 text-sm">Admin Dashboard</span>
         </div>

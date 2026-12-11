@@ -68,13 +68,18 @@ export default function Navbar() {
             <Link
               href="/"
               prefetch={false}
-              className="flex items-center gap-2 group flex-shrink-0"
+              className="flex items-center gap-2.5 group flex-shrink-0"
               aria-label="EDU YODHA LLP Home"
             >
+              <img
+                src="/eduyodha-logo.jpg"
+                alt="EDU YODHA LLP"
+                className="w-9 h-9 rounded-lg object-contain bg-white border border-slate-200 p-0.5 shadow-sm"
+              />
               <div className="relative">
-                <span className="text-xl font-extrabold text-white tracking-tight leading-none">
+                <span className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none">
                   EDU{" "}
-                  <span className="text-[#1e40af]">YODHA</span>
+                  <span className="text-[#1e40af] dark:text-[#60a5fa]">YODHA</span>
                 </span>
                 {/* Gradient dot accent */}
                 <span

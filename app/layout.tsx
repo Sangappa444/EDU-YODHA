@@ -37,6 +37,11 @@ export const metadata: Metadata = {
   creator: "EDU YODHA LLP",
   publisher: "EDU YODHA LLP",
   metadataBase: new URL("https://eduyodha.com"),
+  icons: {
+    icon: "/eduyodha-logo.jpg",
+    shortcut: "/eduyodha-logo.jpg",
+    apple: "/eduyodha-logo.jpg",
+  },
   openGraph: {
     type: "website",
     locale: "en_IN",
@@ -45,12 +50,21 @@ export const metadata: Metadata = {
     title: "EDU YODHA LLP | Education & Technology Company",
     description:
       "Empowering the next generation through digital learning, skill development, and internship programs.",
+    images: [
+      {
+        url: "/eduyodha-logo.jpg",
+        width: 900,
+        height: 900,
+        alt: "EDU YODHA LLP",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "EDU YODHA LLP | Education & Technology Company",
     description:
       "Empowering the next generation through digital learning, skill development, and internship programs.",
+    images: ["/eduyodha-logo.jpg"],
   },
   robots: {
     index: true,

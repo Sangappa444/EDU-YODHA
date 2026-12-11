@@ -180,6 +180,13 @@ export default function InternshipResponsePage() {
   return (
     <main className="min-h-screen bg-slate-50 flex items-center justify-center px-4 py-12">
       <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
+        <div className="text-center mb-5">
+          <img
+            src="/eduyodha-logo.jpg"
+            alt="EDU YODHA LLP"
+            className="w-14 h-14 mx-auto rounded-xl object-contain border border-slate-200 p-1 bg-white"
+          />
+        </div>
         <Suspense fallback={<p className="text-center text-slate-500 text-sm">Loading…</p>}>
           <ResponseContent />
         </Suspense>

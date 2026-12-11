@@ -56,9 +56,14 @@ export default function Footer() {
             <Link
               href="/"
               prefetch={false}
-              className="inline-flex items-center gap-1.5 mb-4 group"
+              className="inline-flex items-center gap-2.5 mb-4 group"
               aria-label="EDU YODHA LLP Home"
             >
+              <img
+                src="/eduyodha-logo.jpg"
+                alt="EDU YODHA LLP"
+                className="w-10 h-10 rounded-lg object-contain bg-white p-0.5 shadow-sm"
+              />
               <span className="text-xl font-extrabold text-white tracking-tight">
                 EDU{" "}
                 <span
@@ -70,7 +75,7 @@ export default function Footer() {
                   YODHA
                 </span>
               </span>
-              <span className="text-xs font-medium text-slate-400 ml-1 tracking-wide">
+              <span className="text-xs font-medium text-slate-400 ml-0.5 tracking-wide">
                 LLP
               </span>
             </Link>

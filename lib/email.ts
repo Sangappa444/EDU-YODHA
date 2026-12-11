@@ -61,8 +61,13 @@ export async function sendNotesAccessEmail(params: {
   <div style="max-width:600px;margin:32px auto;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);border:1px solid #e2e8f0;">
     <!-- Header -->
     <div style="background:linear-gradient(135deg,#0f172a 0%,#1e40af 100%);padding:32px 36px;text-align:center;">
-      <a href="https://www.eduyodha.com" style="color:#ffffff;font-size:22px;font-weight:800;text-decoration:none;letter-spacing:0.5px;">EDU YODHA</a>
-      <p style="color:#93c5fd;margin:6px 0 0;font-size:13px;">www.eduyodha.com</p>
+      <div style="display:inline-block;background:#ffffff;padding:6px 10px;border-radius:12px;margin-bottom:10px;">
+        <img src="https://eduyodha.com/eduyodha-logo.jpg" alt="EDU YODHA LLP" width="76" style="display:block;width:76px;height:auto;border:0;" />
+      </div>
+      <div>
+        <a href="https://www.eduyodha.com" style="color:#ffffff;font-size:22px;font-weight:800;text-decoration:none;letter-spacing:0.5px;">EDU YODHA</a>
+        <p style="color:#93c5fd;margin:6px 0 0;font-size:13px;">www.eduyodha.com</p>
+      </div>
       <div style="margin-top:18px;background:rgba(255,255,255,0.12);border-radius:12px;padding:16px 20px;">
         <p style="color:#ffffff;font-size:22px;font-weight:700;margin:0;">🎉 Congratulations, ${safeName}!</p>
         <p style="color:#e0f2fe;font-size:14px;margin:8px 0 0;line-height:1.5;">
