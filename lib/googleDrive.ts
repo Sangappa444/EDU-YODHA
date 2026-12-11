@@ -263,6 +263,7 @@ export function isPermanentEmailError(err: unknown): boolean {
   return (
     combined.includes('invalid email') ||
     combined.includes('no google account') ||
+    combined.includes('do not have a google account') ||
     combined.includes('not a valid email') ||
     combined.includes('cannot share with a non-google')
   );

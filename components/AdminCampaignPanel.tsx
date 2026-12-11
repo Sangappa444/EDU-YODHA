@@ -5,7 +5,7 @@ import {
   Mail, Users, CheckCircle2, Clock, XCircle, AlertTriangle,
   Eye, Send, Upload, Download, RefreshCw, Trash2, Search
 } from 'lucide-react';
-import { CAMPAIGN_STATUSES, CampaignStatus } from '@/lib/models/InternshipCampaignRecipient';
+import { CAMPAIGN_STATUSES, CampaignStatus } from '@/lib/campaignConstants';
 
 interface Recipient {
   _id: string;

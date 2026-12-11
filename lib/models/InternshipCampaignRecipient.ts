@@ -1,14 +1,8 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { CAMPAIGN_STATUSES, CampaignStatus } from '@/lib/campaignConstants';
 
-export const CAMPAIGN_STATUSES = [
-  'No Response',
-  'Payment Completed',
-  'Interested – Needs More Time',
-  'Declined',
-  'Email Delivery Failed',
-] as const;
-
-export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
+export { CAMPAIGN_STATUSES };
+export type { CampaignStatus };
 export type EmailDeliveryStatus = 'pending' | 'sent' | 'failed';
 
 export interface IInternshipCampaignRecipient extends Document {
