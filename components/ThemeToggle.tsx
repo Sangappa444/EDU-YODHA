@@ -5,28 +5,19 @@ import { useTheme } from './ThemeProvider';
 
 export default function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
-  const isDark = theme === 'dark';
 
   return (
     <button
-      type="button"
       onClick={toggleTheme}
-      title={isDark ? 'Switch to White Theme' : 'Switch to Black Theme'}
-      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-xs font-semibold transition-all
-        border-slate-200 bg-white/80 text-slate-700 hover:border-blue-400 hover:text-blue-700
-        dark:border-slate-700 dark:bg-slate-900/90 dark:text-cyan-300 dark:hover:border-cyan-400 dark:hover:text-cyan-200 shadow-xs"
+      aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+      className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors
+        text-slate-600 hover:text-[#1e40af] hover:bg-slate-100
+        dark:text-slate-300 dark:hover:text-cyan-400 dark:hover:bg-slate-800"
     >
-      {isDark ? (
-        <>
-          <Sun className="w-4 h-4 text-amber-400" />
-          <span className="hidden xl:inline">Light</span>
-        </>
+      {theme === 'dark' ? (
+        <Sun className="w-5 h-5" />
       ) : (
-        <>
-          <Moon className="w-4 h-4 text-indigo-600" />
-          <span className="hidden xl:inline">Dark</span>
-        </>
+        <Moon className="w-5 h-5" />
       )}
     </button>
   );

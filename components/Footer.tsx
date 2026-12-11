@@ -46,7 +46,7 @@ const columns: FooterColumn[] = [
 export default function Footer() {
   return (
     <footer
-      className="bg-[#0f172a] dark:bg-[#030612] border-t border-slate-800/80 text-slate-300"
+      className="bg-[#0f172a] text-slate-300"
       aria-label="Site footer"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-8">

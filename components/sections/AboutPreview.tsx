@@ -30,18 +30,18 @@ const cards = [
 
 export default function AboutPreview() {
   return (
-    <section className="py-20 lg:py-28 bg-white dark:bg-[#050816]">
+    <section className="py-20 lg:py-28 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="max-w-2xl mb-14">
           <p className="text-sm font-semibold uppercase tracking-widest text-[#06b6d4] mb-3">
             About EDU YODHA
           </p>
-          <h2 className="text-3xl sm:text-4xl font-bold text-[#0f172a] dark:text-white leading-tight mb-5">
+          <h2 className="text-3xl sm:text-4xl font-bold text-[#0f172a] leading-tight mb-5">
             Building Opportunities.{' '}
-            <span className="gradient-text">Empowering Futures.</span>
+            <span className="text-[#1e40af]">Empowering Futures.</span>
           </h2>
-          <p className="text-slate-600 dark:text-slate-300 text-lg leading-relaxed">
+          <p className="text-slate-600 text-lg leading-relaxed">
             EDU YODHA LLP is an officially registered education and technology
             company committed to creating meaningful opportunities for students
             and professionals. Through internship programs, digital learning
@@ -55,19 +55,19 @@ export default function AboutPreview() {
           {cards.map(({ icon: Icon, color, label, title, description }) => (
             <div
               key={label}
-              className="group bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-slate-800 rounded-xl p-7 shadow-sm hover:shadow-md hover:border-blue-400 dark:hover:border-cyan-500/40 hover:-translate-y-1 transition-all duration-200"
+              className="group bg-white border border-slate-200 rounded-xl p-7 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-200"
             >
               <div
                 className="w-10 h-10 rounded-lg flex items-center justify-center mb-5"
-                style={{ backgroundColor: `${color}18` }}
+                style={{ backgroundColor: `${color}12` }}
               >
                 <Icon className="w-5 h-5" style={{ color }} />
               </div>
               <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color }}>
                 {label}
               </p>
-              <h3 className="text-lg font-semibold text-[#0f172a] dark:text-white mb-3">{title}</h3>
-              <p className="text-slate-500 dark:text-slate-400 text-sm leading-relaxed">{description}</p>
+              <h3 className="text-lg font-semibold text-[#0f172a] mb-3">{title}</h3>
+              <p className="text-slate-500 text-sm leading-relaxed">{description}</p>
             </div>
           ))}
         </div>
@@ -75,7 +75,7 @@ export default function AboutPreview() {
         {/* CTA */}
         <Link
           href="/about"
-          className="inline-flex items-center gap-2 text-[#1e40af] dark:text-cyan-400 font-semibold text-sm hover:gap-3 transition-all duration-200"
+          className="inline-flex items-center gap-2 text-[#1e40af] font-semibold text-sm hover:gap-3 transition-all duration-200"
         >
           Learn More About Us
           <ArrowRight className="w-4 h-4" />

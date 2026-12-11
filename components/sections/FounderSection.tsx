@@ -2,7 +2,7 @@ import { ExternalLink } from 'lucide-react';
 
 export default function FounderSection() {
   return (
-    <section className="py-20 lg:py-28 bg-white dark:bg-[#050816]">
+    <section className="py-20 lg:py-28 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section label */}
         <p className="text-sm font-semibold uppercase tracking-widest text-[#06b6d4] mb-12">
@@ -10,29 +10,31 @@ export default function FounderSection() {
         </p>
 
         <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-start">
-          {/* Left: Brand Emblem */}
+          {/* Left: Photo placeholder */}
           <div className="flex flex-col items-center lg:items-start gap-5">
-            <div className="w-48 h-48 sm:w-56 sm:h-56 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center shadow-sm p-6">
-              <img src="/eduyodha-logo.jpg" alt="Sangappa A. Angadi - EDU YODHA LLP" className="w-full h-full object-contain rounded-xl bg-white p-2" />
+            <div className="w-48 h-48 sm:w-56 sm:h-56 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center shadow-sm">
+              <span className="text-5xl font-bold text-slate-400 tracking-tight select-none">
+                SA
+              </span>
             </div>
             <div className="text-center lg:text-left">
               <p className="text-xs text-slate-400 font-medium">Founder &amp; CEO</p>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">EDU YODHA LLP</p>
+              <p className="text-sm text-slate-500 mt-0.5">EDU YODHA LLP</p>
             </div>
           </div>
 
           {/* Right: Bio */}
           <div>
-            <div className="mb-6 pb-6 border-b border-slate-200 dark:border-slate-800">
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#0f172a] dark:text-white mb-1">
+            <div className="mb-6 pb-6 border-b border-slate-200">
+              <h2 className="text-2xl sm:text-3xl font-bold text-[#0f172a] mb-1">
                 Sangappa A. Angadi
               </h2>
-              <p className="text-[#1e40af] dark:text-cyan-400 font-semibold text-sm">
+              <p className="text-[#1e40af] font-semibold text-sm">
                 Founder &amp; CEO, EDU YODHA LLP
               </p>
             </div>
 
-            <div className="space-y-4 text-slate-600 dark:text-slate-300 leading-relaxed text-[15px]">
+            <div className="space-y-4 text-slate-600 leading-relaxed text-[15px]">
               <p>
                 Sangappa A. Angadi is the Founder and CEO of EDU YODHA LLP, an
                 officially registered education and technology company committed

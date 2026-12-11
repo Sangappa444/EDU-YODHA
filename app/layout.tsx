@@ -79,15 +79,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} h-full scroll-smooth`}>
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('theme');var d=t?t==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark');}catch(e){}})();`,
-          }}
-        />
-      </head>
-      <body className="min-h-full flex flex-col font-sans antialiased bg-white dark:bg-[#050816] text-slate-900 dark:text-slate-100">
+    <html lang="en" className={`${inter.variable} h-full scroll-smooth`}>
+      <body className="min-h-full flex flex-col font-sans antialiased bg-white text-slate-900">
         <ThemeProvider>
           <PwaRegister />
           <Navbar />

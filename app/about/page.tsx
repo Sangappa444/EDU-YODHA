@@ -64,9 +64,9 @@ const credentials = [
 
 export default function AboutPage() {
   return (
-    <main className="min-h-screen bg-white dark:bg-[#050816]">
+    <main className="min-h-screen bg-white">
       {/* Hero */}
-      <section className="bg-gradient-to-br from-[#0f172a] via-[#111c3a] to-[#172554] dark:from-[#050816] dark:via-[#0a122e] dark:to-[#0f172a] py-20 px-4 text-center">
+      <section className="bg-[#0f172a] py-20 px-4 text-center">
         <div className="max-w-4xl mx-auto">
           <h1 className="text-4xl md:text-5xl font-bold text-white mb-4">
             About EDU YODHA LLP
@@ -80,29 +80,29 @@ export default function AboutPage() {
       {/* Company Description */}
       <section className="py-16 px-4">
         <div className="max-w-4xl mx-auto text-center">
-          <h2 className="text-3xl md:text-4xl font-bold text-[#0f172a] dark:text-white mb-6">
+          <h2 className="text-3xl md:text-4xl font-bold text-[#0f172a] mb-6">
             Building Opportunities. Empowering Futures.
           </h2>
-          <p className="text-slate-600 dark:text-slate-300 text-lg leading-relaxed">
+          <p className="text-slate-600 text-lg leading-relaxed">
             EDU YODHA LLP is an education and technology-focused company committed to making learning, career development, and digital opportunities more accessible. We work towards connecting students, educators, institutions, and technology through innovative digital platforms and educational initiatives. Our mission is to create meaningful opportunities that help individuals learn, develop practical skills, and grow professionally.
           </p>
         </div>
       </section>
 
       {/* Mission, Vision, Values */}
-      <section className="py-16 px-4 bg-slate-50 dark:bg-[#070b19]">
+      <section className="py-16 px-4 bg-slate-50">
         <div className="max-w-6xl mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {missionVisionValues.map(({ icon: Icon, title, description }) => (
               <div
                 key={title}
-                className="bg-white dark:bg-[#0b1120] rounded-2xl p-8 shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-md transition-shadow"
+                className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100 hover:shadow-md transition-shadow"
               >
-                <div className="w-12 h-12 rounded-xl bg-[#1e40af]/10 dark:bg-cyan-500/10 flex items-center justify-center mb-4">
-                  <Icon className="w-6 h-6 text-[#1e40af] dark:text-cyan-400" />
+                <div className="w-12 h-12 rounded-xl bg-[#1e40af]/10 flex items-center justify-center mb-4">
+                  <Icon className="w-6 h-6 text-[#1e40af]" />
                 </div>
-                <h3 className="text-xl font-semibold text-[#0f172a] dark:text-white mb-3">{title}</h3>
-                <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{description}</p>
+                <h3 className="text-xl font-semibold text-[#0f172a] mb-3">{title}</h3>
+                <p className="text-slate-600 leading-relaxed">{description}</p>
               </div>
             ))}
           </div>
@@ -167,23 +167,23 @@ export default function AboutPage() {
       {/* Official Credentials */}
       <section className="py-16 px-4">
         <div className="max-w-6xl mx-auto">
-          <h2 className="text-3xl font-bold text-[#0f172a] dark:text-white mb-4 text-center">Our Official Credentials</h2>
-          <p className="text-slate-500 dark:text-slate-400 text-center mb-10">
+          <h2 className="text-3xl font-bold text-[#0f172a] mb-4 text-center">Our Official Credentials</h2>
+          <p className="text-slate-500 text-center mb-10">
             EDU YODHA LLP is a legally registered and compliant entity.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
             {credentials.map(({ title, description, logo }) => (
               <div
                 key={title}
-                className="bg-white dark:bg-[#0b1120] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 hover:shadow-md transition-shadow"
+                className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 hover:shadow-md transition-shadow"
               >
                 {logo ? (
-                  <img src={logo} alt={title} className="w-10 h-10 object-contain rounded-lg mb-4 bg-white p-0.5" />
+                  <img src={logo} alt={title} className="w-10 h-10 object-contain rounded-lg mb-4" />
                 ) : (
                   <CheckCircle className="w-8 h-8 text-green-500 mb-4" />
                 )}
-                <h3 className="text-lg font-semibold text-[#0f172a] dark:text-white mb-2">{title}</h3>
-                <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">{description}</p>
+                <h3 className="text-lg font-semibold text-[#0f172a] mb-2">{title}</h3>
+                <p className="text-slate-600 text-sm leading-relaxed">{description}</p>
               </div>
             ))}
           </div>
