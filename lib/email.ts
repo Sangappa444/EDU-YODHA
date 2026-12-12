@@ -37,6 +37,10 @@ function getTransporter() {
   });
 }
 
+export function getNotesSenderEmail(): string {
+  return process.env.NOTES_FROM_EMAIL || 'notes@eduyodha.com';
+}
+
 export async function sendNotesAccessEmail(params: {
   studentName: string;
   studentEmail: string;
@@ -46,7 +50,7 @@ export async function sendNotesAccessEmail(params: {
   driveFolderUrl: string;
 }) {
   const transporter = getTransporter();
-  const from = process.env.AWS_SES_FROM_EMAIL || 'sangappaa92@gmail.com';
+  const from = getNotesSenderEmail();
 
   const safeName = escapeHtml(params.studentName);
   const safeProduct = escapeHtml(params.productName);
@@ -173,5 +177,122 @@ export async function sendAdminAlertEmail(params: {
     to,
     subject: `[EDU YODHA ALERT] ${params.subject}`,
     text: `${params.summary}\n\nTimestamp: ${new Date().toISOString()}\nSite: https://www.eduyodha.com`,
+  });
+}
+
+export function buildPendingProductReminderContent(params: {
+  studentName: string;
+  productId: string;
+  productName: string;
+  productDescription?: string;
+  price: number;
+}) {
+  const safeName = escapeHtml(params.studentName || 'Student');
+  const safeProduct = escapeHtml(params.productName);
+  const safeDesc = escapeHtml(
+    (params.productDescription || 'Complete curated study notes with instant Google Drive access.').slice(0, 180)
+  );
+  const buyUrl = `https://eduyodha.com/notes?product=${encodeURIComponent(params.productId)}`;
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="font-family:Arial,Helvetica,sans-serif;background:#f8fafc;margin:0;padding:0;color:#1e293b;">
+  <div style="max-width:600px;margin:24px auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
+    <div style="background:#0f172a;padding:22px 28px;text-align:center;">
+      <div style="display:inline-block;background:#ffffff;padding:6px 10px;border-radius:10px;margin-bottom:10px;">
+        <img src="https://eduyodha.com/eduyodha-logo.jpg" alt="EDU YODHA LLP" width="76" style="display:block;width:76px;height:auto;border:0;" />
+      </div>
+      <div>
+        <a href="https://eduyodha.com" style="color:#ffffff;font-size:20px;font-weight:700;text-decoration:none;letter-spacing:0.4px;">EDU YODHA LLP</a>
+        <p style="color:#cbd5e1;font-size:12px;margin:4px 0 0;">VTU Approved Company · Official Study Materials</p>
+      </div>
+    </div>
+
+    <div style="padding:28px;font-size:15px;line-height:1.68;color:#334155;">
+      <p style="margin:0 0 14px;">Dear ${safeName},</p>
+      <p style="margin:0 0 14px;">
+        We noticed you recently filled out your details for <strong>${safeProduct}</strong> on <a href="https://eduyodha.com/notes" style="color:#1e40af;font-weight:600;text-decoration:none;">eduyodha.com</a>, but your payment wasn&apos;t completed yet.
+      </p>
+      <p style="margin:0 0 18px;">
+        Your selected study material is ready — you can finish your order in one click below and get <strong>instant Google Drive access</strong> right after payment.
+      </p>
+
+      <div style="background:#f0f9ff;border-left:4px solid #1e40af;border-radius:8px;padding:18px 20px;margin:18px 0;">
+        <p style="margin:0 0 6px;font-weight:700;color:#0f172a;font-size:16px;">${safeProduct}</p>
+        <p style="margin:0 0 10px;font-size:13px;color:#475569;">${safeDesc}</p>
+        <p style="margin:0 0 14px;font-size:16px;font-weight:800;color:#1e40af;">Price: ₹${params.price}</p>
+        <a href="${buyUrl}" style="display:inline-block;background:#1e40af;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:700;font-size:14px;">
+          Complete Order &amp; Unlock Notes →
+        </a>
+      </div>
+
+      <p style="margin:0 0 10px;font-size:14px;color:#334155;"><strong>What happens after payment:</strong></p>
+      <ul style="margin:0 0 18px;padding-left:18px;font-size:14px;color:#475569;line-height:1.7;">
+        <li>Instant Google Drive view-only access granted automatically to your Gmail.</li>
+        <li>Official confirmation email &amp; downloadable payment receipt sent right away.</li>
+        <li>Access your purchased notes anytime at <a href="https://eduyodha.com/my-orders" style="color:#1e40af;">eduyodha.com/my-orders</a>.</li>
+      </ul>
+
+      <p style="margin:0 0 18px;font-size:13px;color:#64748b;">
+        Already paid and didn&apos;t see your link? Visit <a href="https://eduyodha.com/my-orders" style="color:#1e40af;font-weight:600;">eduyodha.com/my-orders</a> with your email or reply to this email for quick help.
+      </p>
+
+      <p style="margin:0;font-size:14px;">
+        Best regards,<br>
+        <strong>Team EDU YODHA LLP</strong><br>
+        Website: <a href="https://eduyodha.com" style="color:#1e40af;">https://eduyodha.com</a><br>
+        Support: <a href="mailto:eduyodha1@gmail.com" style="color:#1e40af;">eduyodha1@gmail.com</a>
+      </p>
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+
+  const text = [
+    `Dear ${params.studentName || 'Student'},`,
+    '',
+    `We noticed you recently filled out your details for ${params.productName} (Rs.${params.price}) on eduyodha.com, but your payment wasn't completed yet.`,
+    '',
+    'Your selected study material is ready. Use this direct link to complete your order and unlock instant Google Drive access:',
+    buyUrl,
+    '',
+    'What happens after payment:',
+    '- Instant Google Drive view-only access granted automatically to your Gmail.',
+    '- Official confirmation email & payment receipt sent right away.',
+    '- Access anytime at https://eduyodha.com/my-orders',
+    '',
+    'Already paid? Visit https://eduyodha.com/my-orders with your email.',
+    '',
+    'Best regards,',
+    'Team EDU YODHA LLP',
+    'Website: https://eduyodha.com',
+    'Support: eduyodha1@gmail.com',
+  ].join('\n');
+
+  return { html, text, subject: `Complete Your ${params.productName} Access — EDU YODHA LLP` };
+}
+
+export async function sendPendingProductReminderEmail(params: {
+  studentName: string;
+  studentEmail: string;
+  productId: string;
+  productName: string;
+  productDescription?: string;
+  price: number;
+}) {
+  const transporter = getTransporter();
+  const from = getNotesSenderEmail();
+  const { html, text, subject } = buildPendingProductReminderContent(params);
+
+  await transporter.sendMail({
+    from: `EDU YODHA LLP <${from}>`,
+    replyTo: 'eduyodha1@gmail.com',
+    to: params.studentEmail,
+    subject,
+    text,
+    html,
   });
 }

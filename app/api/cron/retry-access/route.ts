@@ -4,9 +4,9 @@ import NotesOrder, { INotesOrder } from '@/lib/models/NotesOrder';
 import NotesProduct, { INotesProduct } from '@/lib/models/NotesProduct';
 import { cloneDriveFolder, countDrivePermissions } from '@/lib/googleDrive';
 import { fulfillNotesOrder, getProductFolderCounts } from '@/lib/notesFulfillment';
-import { isUnfixableGoogleEmail } from '@/lib/emailValidation';
+import { isBasicEmailValid, isUnfixableGoogleEmail } from '@/lib/emailValidation';
 import { reconcilePendingOrderWithRazorpay } from '@/lib/razorpayReconcile';
-import { sendAdminAlertEmail } from '@/lib/email';
+import { sendAdminAlertEmail, sendPendingProductReminderEmail } from '@/lib/email';
 
 export const maxDuration = 60;
 
@@ -146,6 +146,80 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  // 4. Send automated 1-time product-specific reminder to unpaid checkout leads (20 mins–24h old)
+  let remindersSent = 0;
+  const twentyMinsAgo = new Date(now - 20 * 60 * 1000);
+  const reminderCandidates = (await NotesOrder.find({
+    paymentStatus: 'pending',
+    reminderSentAt: null,
+    createdAt: { $gte: oneDayAgo, $lt: twentyMinsAgo },
+  })
+    .sort({ createdAt: -1 })
+    .limit(15)) as INotesOrder[];
+
+  const productCache = new Map<string, INotesProduct | null>();
+  for (const cand of reminderCandidates) {
+    try {
+      const targetEmail = (cand.studentEmail || cand.googleEmail || '').trim().toLowerCase();
+      if (!isBasicEmailValid(targetEmail)) {
+        await NotesOrder.updateOne({ _id: cand._id }, { reminderSentAt: new Date() });
+        continue;
+      }
+
+      // Never remind if this email already paid for this product
+      const alreadyPaid = await NotesOrder.exists({
+        productId: cand.productId,
+        paymentStatus: 'paid',
+        $or: [{ studentEmail: targetEmail }, { googleEmail: targetEmail }],
+      });
+      if (alreadyPaid) {
+        await NotesOrder.updateMany(
+          {
+            productId: cand.productId,
+            paymentStatus: 'pending',
+            $or: [{ studentEmail: targetEmail }, { googleEmail: targetEmail }],
+          },
+          { reminderSentAt: new Date() }
+        );
+        continue;
+      }
+
+      const pid = String(cand.productId);
+      if (!productCache.has(pid)) {
+        productCache.set(
+          pid,
+          (await NotesProduct.findById(cand.productId).lean()) as INotesProduct | null
+        );
+      }
+      const prod = productCache.get(pid);
+      if (!prod || !prod.isActive) {
+        await NotesOrder.updateOne({ _id: cand._id }, { reminderSentAt: new Date() });
+        continue;
+      }
+
+      await sendPendingProductReminderEmail({
+        studentName: cand.studentName,
+        studentEmail: targetEmail,
+        productId: pid,
+        productName: prod.name,
+        productDescription: prod.description,
+        price: prod.price,
+      });
+
+      await NotesOrder.updateMany(
+        {
+          productId: cand.productId,
+          paymentStatus: 'pending',
+          $or: [{ studentEmail: targetEmail }, { googleEmail: targetEmail }],
+        },
+        { reminderSentAt: new Date() }
+      );
+      remindersSent++;
+    } catch (remErr) {
+      console.warn('[cron/retry-access] reminder send error', cand._id, remErr);
+    }
+  }
+
   return NextResponse.json({
     success: true,
     reconciled,
@@ -155,5 +229,6 @@ export async function GET(req: NextRequest) {
     failed,
     skippedMalformed,
     preCloned,
+    remindersSent,
   });
 }

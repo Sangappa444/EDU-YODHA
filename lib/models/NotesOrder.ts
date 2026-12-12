@@ -13,6 +13,7 @@ export interface INotesOrder extends Document {
   drivePermissionId: string;
   driveFolderId: string;
   lastError?: string;
+  reminderSentAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -31,6 +32,7 @@ const NotesOrderSchema = new Schema<INotesOrder>(
     drivePermissionId: { type: String, default: '' },
     driveFolderId: { type: String, default: '' },
     lastError: { type: String, default: '' },
+    reminderSentAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
