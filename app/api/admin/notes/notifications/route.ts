@@ -13,6 +13,7 @@ import {
   AUDIENCE_SEGMENT_LABELS,
   enqueueProductLaunchNotifications,
   filterUsersForProduct,
+  getNextProductRound,
   getTargetedAudienceProfile,
   processProductNotificationBatch,
 } from '@/lib/productNotifications';
@@ -89,6 +90,14 @@ export async function GET(req: NextRequest) {
       pending: counts.pending,
       failed: counts.failed,
       status,
+      schedule: {
+        enabled: Boolean(p.notificationSchedule?.enabled),
+        intervalMinutes: p.notificationSchedule?.intervalMinutes ?? 1440,
+        currentRound: p.notificationSchedule?.currentRound ?? (total > 0 ? 1 : 0),
+        maxRounds: p.notificationSchedule?.maxRounds ?? 5,
+        nextRunAt: p.notificationSchedule?.nextRunAt ?? null,
+        lastRunAt: p.notificationSchedule?.lastRunAt ?? null,
+      },
     };
   });
 
@@ -121,6 +130,7 @@ export async function GET(req: NextRequest) {
       productId: unknown;
       email: string;
       studentName?: string;
+      round?: number;
       status: string;
       attempts: number;
       sentAt?: Date;
@@ -132,6 +142,7 @@ export async function GET(req: NextRequest) {
     productName: prodNameMap.get(String(l.productId)) || 'Study Material',
     email: l.email,
     studentName: l.studentName || '',
+    round: l.round ?? 1,
     status: l.status,
     attempts: l.attempts,
     sentAt: l.sentAt ?? l.updatedAt ?? null,
@@ -195,9 +206,12 @@ export async function POST(req: NextRequest) {
   await connectDB();
 
   const body = (await req.json()) as {
-    mode: 'test' | 'trigger' | 'retry';
+    mode: 'test' | 'trigger' | 'resend' | 'schedule' | 'retry';
     productId?: string;
     testEmail?: string;
+    enabled?: boolean;
+    intervalMinutes?: number;
+    maxRounds?: number;
   };
 
   if (body.mode === 'test') {
@@ -229,9 +243,100 @@ export async function POST(req: NextRequest) {
     if (!body.productId) {
       return NextResponse.json({ success: false, error: 'productId required.' }, { status: 400 });
     }
-    const enq = await enqueueProductLaunchNotifications(body.productId);
+    const enq = await enqueueProductLaunchNotifications(body.productId, 1);
     const batch = await processProductNotificationBatch(20);
     return NextResponse.json({ success: true, ...enq, batch });
+  }
+
+  if (body.mode === 'resend') {
+    if (!body.productId) {
+      return NextResponse.json({ success: false, error: 'productId required.' }, { status: 400 });
+    }
+    const pendingCount = await ProductNotificationLog.countDocuments({
+      productId: body.productId,
+      status: 'pending',
+    });
+    if (pendingCount > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Wait for the current round (${pendingCount} pending) to finish before starting a new round.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const product = (await NotesProduct.findById(body.productId).lean()) as INotesProduct | null;
+    if (!product || !product.isActive) {
+      return NextResponse.json(
+        { success: false, error: 'Product must be active to send a follow-up round.' },
+        { status: 400 }
+      );
+    }
+
+    const nextRound = await getNextProductRound(body.productId);
+    const enq = await enqueueProductLaunchNotifications(body.productId, nextRound);
+
+    if (product.notificationSchedule?.enabled) {
+      const intervalMs = Math.max(20, product.notificationSchedule.intervalMinutes || 1440) * 60 * 1000;
+      await NotesProduct.updateOne(
+        { _id: product._id },
+        { $set: { 'notificationSchedule.nextRunAt': new Date(Date.now() + intervalMs) } }
+      );
+    }
+
+    const batch = await processProductNotificationBatch(20);
+    return NextResponse.json({ success: true, ...enq, batch });
+  }
+
+  if (body.mode === 'schedule') {
+    if (!body.productId) {
+      return NextResponse.json({ success: false, error: 'productId required.' }, { status: 400 });
+    }
+    const product = (await NotesProduct.findById(body.productId).lean()) as INotesProduct | null;
+    if (!product) {
+      return NextResponse.json({ success: false, error: 'Product not found.' }, { status: 404 });
+    }
+
+    const enabled = Boolean(body.enabled);
+    const intervalMinutes = Math.min(10080, Math.max(20, Number(body.intervalMinutes) || 1440));
+    const maxRounds = Math.min(100, Math.max(0, Number(body.maxRounds ?? 5)));
+    const hasExistingLogs = Boolean(
+      await ProductNotificationLog.exists({ productId: product._id })
+    );
+    const currentRound = product.notificationSchedule?.currentRound ?? (hasExistingLogs ? 1 : 0);
+
+    const nextRunAt = enabled
+      ? hasExistingLogs
+        ? new Date(Date.now() + intervalMinutes * 60 * 1000)
+        : new Date()
+      : null;
+
+    await NotesProduct.updateOne(
+      { _id: product._id },
+      {
+        $set: {
+          'notificationSchedule.enabled': enabled,
+          'notificationSchedule.intervalMinutes': intervalMinutes,
+          'notificationSchedule.maxRounds': maxRounds,
+          'notificationSchedule.currentRound': currentRound,
+          'notificationSchedule.nextRunAt': nextRunAt,
+        },
+      }
+    );
+
+    return NextResponse.json({
+      success: true,
+      mode: 'schedule',
+      productName: product.name,
+      schedule: {
+        enabled,
+        intervalMinutes,
+        maxRounds,
+        currentRound,
+        nextRunAt,
+      },
+    });
   }
 
   if (body.mode === 'retry') {

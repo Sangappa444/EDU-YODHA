@@ -271,23 +271,63 @@ export function filterUsersForProduct(
   return { segment, recipients };
 }
 
+let roundIndexMigrated = false;
+
+/**
+ * Safely migrate legacy `(productId, email)` unique index to `(productId, email, round)`
+ * so recurring follow-up rounds can run without duplicate-key collisions while still
+ * preventing duplicates within the same round.
+ */
+async function ensureRoundIndexMigrated(): Promise<void> {
+  if (roundIndexMigrated) return;
+  try {
+    const col = ProductNotificationLog.collection;
+    const indexes = await col.indexes().catch(() => []);
+    const hasLegacyUnique = indexes.some((idx) => idx.name === 'productId_1_email_1');
+    if (hasLegacyUnique) {
+      await col.dropIndex('productId_1_email_1').catch(() => {});
+    }
+    await col.updateMany({ round: { $exists: false } }, { $set: { round: 1 } });
+    await ProductNotificationLog.syncIndexes().catch(() => {});
+    roundIndexMigrated = true;
+  } catch (err) {
+    console.warn('[productNotifications] round index migration warning:', err);
+  }
+}
+
+export async function getNextProductRound(productId: string): Promise<number> {
+  const [latestLog, product] = await Promise.all([
+    ProductNotificationLog.findOne({ productId }).sort({ round: -1 }).select('round').lean() as unknown as Promise<{ round?: number } | null>,
+    NotesProduct.findById(productId).select('notificationSchedule.currentRound').lean() as unknown as Promise<{ notificationSchedule?: { currentRound?: number } } | null>,
+  ]);
+  const maxLogRound = latestLog ? latestLog.round ?? 1 : 0;
+  const schedRound = product?.notificationSchedule?.currentRound ?? 0;
+  return Math.max(maxLogRound, schedRound) + 1;
+}
+
 /**
  * Queue launch notification emails ONLY for users interested in the product's category/segment
- * who have not already purchased this product. Enforces deduplication via `(productId, email)`.
+ * who have not already purchased this product. Enforces deduplication via `(productId, email, round)`.
  */
-export async function enqueueProductLaunchNotifications(productId: string): Promise<{
+export async function enqueueProductLaunchNotifications(
+  productId: string,
+  round = 1
+): Promise<{
   queued: number;
   totalEligible: number;
+  round: number;
   segment?: ProductAudienceSegment;
   segmentLabel?: string;
   skippedReason?: string;
 }> {
+  await ensureRoundIndexMigrated();
+
   const product = (await NotesProduct.findById(productId).lean()) as INotesProduct | null;
   if (!product) {
-    return { queued: 0, totalEligible: 0, skippedReason: 'Product not found' };
+    return { queued: 0, totalEligible: 0, round, skippedReason: 'Product not found' };
   }
   if (!product.isActive) {
-    return { queued: 0, totalEligible: 0, skippedReason: 'Product is inactive/draft' };
+    return { queued: 0, totalEligible: 0, round, skippedReason: 'Product is inactive/draft' };
   }
 
   const profile = await getTargetedAudienceProfile();
@@ -295,17 +335,18 @@ export async function enqueueProductLaunchNotifications(productId: string): Prom
   const segmentLabel = AUDIENCE_SEGMENT_LABELS[segment];
 
   if (recipients.length === 0) {
-    return { queued: 0, totalEligible: 0, segment, segmentLabel };
+    return { queued: 0, totalEligible: 0, round, segment, segmentLabel };
   }
 
   const ops = recipients.map((u) => ({
     updateOne: {
-      filter: { productId: product._id, email: u.email },
+      filter: { productId: product._id, email: u.email, round },
       update: {
         $setOnInsert: {
           productId: product._id,
           email: u.email,
           studentName: u.studentName,
+          round,
           status: 'pending',
           attempts: 0,
           lastError: '',
@@ -316,12 +357,91 @@ export async function enqueueProductLaunchNotifications(productId: string): Prom
   }));
 
   const result = await ProductNotificationLog.bulkWrite(ops, { ordered: false });
+
+  await NotesProduct.updateOne(
+    { _id: product._id },
+    {
+      $set: { 'notificationSchedule.lastRunAt': new Date() },
+      $max: { 'notificationSchedule.currentRound': round },
+    }
+  );
+
   return {
     queued: result.upsertedCount ?? 0,
     totalEligible: recipients.length,
+    round,
     segment,
     segmentLabel,
   };
+}
+
+/**
+ * Trigger due recurring follow-up rounds for active products whose schedule interval elapsed.
+ * Never starts a new round while the previous round still has pending emails for that product.
+ */
+export async function processDueScheduledNotifications(): Promise<{
+  triggeredProducts: number;
+  totalQueued: number;
+}> {
+  const now = new Date();
+  const dueProducts = (await NotesProduct.find({
+    isActive: true,
+    'notificationSchedule.enabled': true,
+    'notificationSchedule.nextRunAt': { $lte: now },
+  }).lean()) as unknown as INotesProduct[];
+
+  if (dueProducts.length === 0) {
+    return { triggeredProducts: 0, totalQueued: 0 };
+  }
+
+  let triggeredProducts = 0;
+  let totalQueued = 0;
+
+  for (const prod of dueProducts) {
+    const pid = String(prod._id);
+    const sched = prod.notificationSchedule;
+    if (!sched || !sched.enabled) continue;
+
+    const maxRounds = sched.maxRounds ?? 5;
+    const currentRound = sched.currentRound ?? 0;
+    if (maxRounds > 0 && currentRound >= maxRounds) {
+      await NotesProduct.updateOne(
+        { _id: prod._id },
+        { $set: { 'notificationSchedule.enabled': false, 'notificationSchedule.nextRunAt': null } }
+      );
+      continue;
+    }
+
+    // Do not overlap if previous round is still draining
+    const stillPending = await ProductNotificationLog.exists({
+      productId: prod._id,
+      status: 'pending',
+    });
+    if (stillPending) continue;
+
+    const nextRound = await getNextProductRound(pid);
+    const enq = await enqueueProductLaunchNotifications(pid, nextRound);
+
+    const intervalMs = Math.max(20, sched.intervalMinutes || 1440) * 60 * 1000;
+    const reachedLimit = maxRounds > 0 && nextRound >= maxRounds;
+
+    await NotesProduct.updateOne(
+      { _id: prod._id },
+      {
+        $set: {
+          'notificationSchedule.currentRound': nextRound,
+          'notificationSchedule.lastRunAt': now,
+          'notificationSchedule.enabled': !reachedLimit,
+          'notificationSchedule.nextRunAt': reachedLimit ? null : new Date(Date.now() + intervalMs),
+        },
+      }
+    );
+
+    triggeredProducts++;
+    totalQueued += enq.queued;
+  }
+
+  return { triggeredProducts, totalQueued };
 }
 
 /**

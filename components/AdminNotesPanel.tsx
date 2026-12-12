@@ -25,6 +25,15 @@ interface Product {
   category: NotesCategory;
 }
 
+interface ProductScheduleInfo {
+  enabled: boolean;
+  intervalMinutes: number;
+  currentRound: number;
+  maxRounds: number;
+  nextRunAt: string | null;
+  lastRunAt: string | null;
+}
+
 interface ProductNotificationStat {
   productId: string;
   productName: string;
@@ -38,6 +47,7 @@ interface ProductNotificationStat {
   pending: number;
   failed: number;
   status: string;
+  schedule?: ProductScheduleInfo;
 }
 
 interface LaunchLogRow {
@@ -45,6 +55,7 @@ interface LaunchLogRow {
   productName: string;
   email: string;
   studentName: string;
+  round?: number;
   status: 'pending' | 'sent' | 'failed';
   attempts: number;
   sentAt: string | null;
@@ -199,7 +210,7 @@ export default function AdminNotesPanel() {
   }, [fetchProducts, fetchOrders, fetchNotifications]);
 
   async function triggerNotificationAction(
-    mode: 'test' | 'trigger' | 'retry',
+    mode: 'test' | 'trigger' | 'resend' | 'retry',
     productId?: string
   ) {
     setActionLoading((productId ?? 'all') + mode);
@@ -218,6 +229,7 @@ export default function AdminNotesPanel() {
         success: boolean;
         sentTo?: string;
         queued?: number;
+        round?: number;
         totalEligible?: number;
         segmentLabel?: string;
         batch?: { sent: number; failed: number; remaining: number };
@@ -227,12 +239,62 @@ export default function AdminNotesPanel() {
         setNotifFeedback(d.error || 'Notification action failed.');
       } else if (mode === 'test') {
         setNotifFeedback(`Test launch email sent to ${d.sentTo}.`);
-      } else if (mode === 'trigger') {
+      } else if (mode === 'trigger' || mode === 'resend') {
         setNotifFeedback(
-          `Targeted ${d.segmentLabel ?? 'matching category'} only: queued ${d.queued ?? 0} interested recipients (skipped other categories & existing buyers); sent ${d.batch?.sent ?? 0} immediately (${d.batch?.remaining ?? 0} remaining in 2-min cron queue).`
+          `Round ${d.round ?? 1} (${d.segmentLabel ?? 'matching category'} only): queued ${d.queued ?? 0} interested non-buyers; sent ${d.batch?.sent ?? 0} immediately (${d.batch?.remaining ?? 0} remaining in 2-min cron queue).`
         );
       } else {
         setNotifFeedback(`Retried failed deliveries: ${d.batch?.sent ?? 0} sent, ${d.batch?.remaining ?? 0} remaining.`);
+      }
+      await fetchNotifications();
+    } finally {
+      setActionLoading('');
+    }
+  }
+
+  async function updateProductSchedule(
+    productId: string,
+    enabled: boolean,
+    intervalMinutes: number,
+    maxRounds: number
+  ) {
+    setActionLoading(productId + 'schedule');
+    setNotifFeedback('');
+    try {
+      const res = await fetch('/api/admin/notes/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'schedule',
+          productId,
+          enabled,
+          intervalMinutes,
+          maxRounds,
+        }),
+      });
+      const d = (await res.json()) as {
+        success: boolean;
+        productName?: string;
+        schedule?: { enabled: boolean; intervalMinutes: number; maxRounds: number; nextRunAt?: string | null };
+        error?: string;
+      };
+      if (!d.success) {
+        setNotifFeedback(d.error || 'Failed to update schedule.');
+      } else if (!enabled) {
+        setNotifFeedback(`Auto-repeat turned off for ${d.productName ?? 'product'}.`);
+      } else {
+        const label =
+          intervalMinutes === 20
+            ? 'every 20 minutes'
+            : intervalMinutes === 60
+              ? 'every 1 hour'
+              : intervalMinutes === 360
+                ? 'every 6 hours'
+                : 'daily (every 24 hours)';
+        const nextStr = d.schedule?.nextRunAt ? new Date(d.schedule.nextRunAt).toLocaleString('en-IN') : 'soon';
+        setNotifFeedback(
+          `Scheduled ${d.productName ?? 'product'} ${label} (max ${maxRounds === 0 ? 'unlimited' : `${maxRounds} rounds`}). Next run: ${nextStr}.`
+        );
       }
       await fetchNotifications();
     } finally {
@@ -670,6 +732,7 @@ export default function AdminNotesPanel() {
                       <th className="text-left px-4 py-3">Sent</th>
                       <th className="text-left px-4 py-3">Pending</th>
                       <th className="text-left px-4 py-3">Failed</th>
+                      <th className="text-left px-4 py-3">Auto Repeat Schedule</th>
                       <th className="text-left px-4 py-3">Actions</th>
                     </tr>
                   </thead>
@@ -702,6 +765,71 @@ export default function AdminNotesPanel() {
                         <td className="px-4 py-3 text-amber-700">{row.pending}</td>
                         <td className="px-4 py-3 text-red-600">{row.failed}</td>
                         <td className="px-4 py-3">
+                          {row.isActive ? (
+                            <div className="space-y-1 min-w-[155px]">
+                              <div className="flex items-center gap-1.5">
+                                <select
+                                  disabled={actionLoading === row.productId + 'schedule'}
+                                  value={row.schedule?.enabled ? String(row.schedule.intervalMinutes) : 'off'}
+                                  onChange={(e) => {
+                                    const v = e.target.value;
+                                    if (v === 'off') {
+                                      void updateProductSchedule(
+                                        row.productId,
+                                        false,
+                                        row.schedule?.intervalMinutes ?? 1440,
+                                        row.schedule?.maxRounds ?? 5
+                                      );
+                                    } else {
+                                      void updateProductSchedule(
+                                        row.productId,
+                                        true,
+                                        Number(v),
+                                        row.schedule?.maxRounds ?? 5
+                                      );
+                                    }
+                                  }}
+                                  className="rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700"
+                                >
+                                  <option value="off">Off (Manual)</option>
+                                  <option value="20">Every 20 min</option>
+                                  <option value="60">Every 1 hour</option>
+                                  <option value="360">Every 6 hours</option>
+                                  <option value="1440">Daily (24 hr)</option>
+                                </select>
+                                {row.schedule?.enabled && (
+                                  <select
+                                    disabled={actionLoading === row.productId + 'schedule'}
+                                    value={String(row.schedule?.maxRounds ?? 5)}
+                                    onChange={(e) =>
+                                      void updateProductSchedule(
+                                        row.productId,
+                                        true,
+                                        row.schedule?.intervalMinutes ?? 1440,
+                                        Number(e.target.value)
+                                      )
+                                    }
+                                    className="rounded border border-slate-300 bg-white px-1.5 py-1 text-[11px] text-slate-600"
+                                    title="Max repeat rounds"
+                                  >
+                                    <option value="3">3x</option>
+                                    <option value="5">5x</option>
+                                    <option value="10">10x</option>
+                                    <option value="0">∞</option>
+                                  </select>
+                                )}
+                              </div>
+                              {row.schedule?.enabled && row.schedule.nextRunAt && (
+                                <p className="text-[10px] text-blue-700 font-medium">
+                                  R{row.schedule.currentRound} · Next: {new Date(row.schedule.nextRunAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                                </p>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
@@ -722,14 +850,24 @@ export default function AdminNotesPanel() {
                             >
                               <Send className="w-3 h-3" /> Test
                             </button>
-                            {row.isActive && (
+                            {row.isActive && row.sent === 0 && row.pending === 0 && (
                               <button
                                 type="button"
                                 disabled={actionLoading === row.productId + 'trigger'}
                                 onClick={() => triggerNotificationAction('trigger', row.productId)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#1e40af] text-white font-semibold hover:bg-[#1e3a8a] disabled:opacity-50"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#1e40af] text-white font-semibold hover:bg-[#1e3a8a] disabled:opacity-50 whitespace-nowrap"
                               >
                                 <Mail className="w-3 h-3" /> Notify Interested
+                              </button>
+                            )}
+                            {row.isActive && row.sent > 0 && row.pending === 0 && (
+                              <button
+                                type="button"
+                                disabled={actionLoading === row.productId + 'resend'}
+                                onClick={() => triggerNotificationAction('resend', row.productId)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-700 text-white font-semibold hover:bg-emerald-800 disabled:opacity-50 whitespace-nowrap"
+                              >
+                                <RefreshCw className="w-3 h-3" /> Send Again
                               </button>
                             )}
                           </div>
@@ -796,6 +934,7 @@ export default function AdminNotesPanel() {
                       <tr>
                         <th className="text-left px-4 py-2.5">Email</th>
                         <th className="text-left px-4 py-2.5">Product</th>
+                        <th className="text-left px-4 py-2.5">Round</th>
                         <th className="text-left px-4 py-2.5">Status</th>
                         <th className="text-left px-4 py-2.5">Sent At</th>
                         <th className="text-left px-4 py-2.5">Details</th>
@@ -803,12 +942,13 @@ export default function AdminNotesPanel() {
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {(notifData?.recentLaunchLogs ?? []).length === 0 ? (
-                        <tr><td colSpan={5} className="text-center py-8 text-slate-400">No product launch logs yet — publishing a new active product triggers this automatically.</td></tr>
+                        <tr><td colSpan={6} className="text-center py-8 text-slate-400">No product launch logs yet — publishing a new active product triggers this automatically.</td></tr>
                       ) : (
                         (notifData?.recentLaunchLogs ?? []).map((l) => (
                           <tr key={l.id} className="hover:bg-slate-50">
                             <td className="px-4 py-2.5 font-medium text-[#0f172a]">{l.email}</td>
                             <td className="px-4 py-2.5 text-slate-700">{l.productName}</td>
+                            <td className="px-4 py-2.5 text-slate-500 font-semibold">R{l.round ?? 1}</td>
                             <td className="px-4 py-2.5"><StatusBadge status={l.status} /></td>
                             <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">
                               {l.sentAt ? new Date(l.sentAt).toLocaleString('en-IN') : '—'}
