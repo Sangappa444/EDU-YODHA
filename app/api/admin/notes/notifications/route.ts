@@ -209,6 +209,7 @@ export async function POST(req: NextRequest) {
     mode: 'test' | 'trigger' | 'resend' | 'schedule' | 'retry';
     productId?: string;
     testEmail?: string;
+    scope?: 'targeted' | 'all';
     enabled?: boolean;
     intervalMinutes?: number;
     maxRounds?: number;
@@ -243,7 +244,8 @@ export async function POST(req: NextRequest) {
     if (!body.productId) {
       return NextResponse.json({ success: false, error: 'productId required.' }, { status: 400 });
     }
-    const enq = await enqueueProductLaunchNotifications(body.productId, 1);
+    const scope = body.scope === 'all' ? 'all' : 'targeted';
+    const enq = await enqueueProductLaunchNotifications(body.productId, 1, scope);
     const batch = await processProductNotificationBatch(20);
     return NextResponse.json({ success: true, ...enq, batch });
   }
@@ -274,8 +276,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const scope = body.scope === 'all' ? 'all' : 'targeted';
     const nextRound = await getNextProductRound(body.productId);
-    const enq = await enqueueProductLaunchNotifications(body.productId, nextRound);
+    const enq = await enqueueProductLaunchNotifications(body.productId, nextRound, scope);
 
     if (product.notificationSchedule?.enabled) {
       const intervalMs = Math.max(20, product.notificationSchedule.intervalMinutes || 1440) * 60 * 1000;

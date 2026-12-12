@@ -211,9 +211,10 @@ export default function AdminNotesPanel() {
 
   async function triggerNotificationAction(
     mode: 'test' | 'trigger' | 'resend' | 'retry',
-    productId?: string
+    productId?: string,
+    scope: 'targeted' | 'all' = 'targeted'
   ) {
-    setActionLoading((productId ?? 'all') + mode);
+    setActionLoading((productId ?? 'all') + mode + scope);
     setNotifFeedback('');
     try {
       const res = await fetch('/api/admin/notes/notifications', {
@@ -222,6 +223,7 @@ export default function AdminNotesPanel() {
         body: JSON.stringify({
           mode,
           productId,
+          scope,
           testEmail: testEmailInput.trim(),
         }),
       });
@@ -622,7 +624,7 @@ export default function AdminNotesPanel() {
                   />
                   <button
                     type="button"
-                    disabled={!notifData?.preview?.productId || actionLoading === (notifData?.preview?.productId ?? '') + 'test'}
+                    disabled={!notifData?.preview?.productId || actionLoading === (notifData?.preview?.productId ?? '') + 'testtargeted'}
                     onClick={() => notifData?.preview?.productId && triggerNotificationAction('test', notifData.preview.productId)}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap"
                   >
@@ -714,7 +716,7 @@ export default function AdminNotesPanel() {
                 </div>
                 <button
                   type="button"
-                  disabled={actionLoading === 'allretry'}
+                  disabled={actionLoading === 'allretrytargeted'}
                   onClick={() => triggerNotificationAction('retry')}
                   className="text-xs font-semibold text-[#1e40af] hover:underline disabled:opacity-50"
                 >
@@ -844,7 +846,7 @@ export default function AdminNotesPanel() {
                             </button>
                             <button
                               type="button"
-                              disabled={actionLoading === row.productId + 'test'}
+                              disabled={actionLoading === row.productId + 'testtargeted'}
                               onClick={() => triggerNotificationAction('test', row.productId)}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-medium disabled:opacity-50"
                             >
@@ -853,8 +855,8 @@ export default function AdminNotesPanel() {
                             {row.isActive && row.sent === 0 && row.pending === 0 && (
                               <button
                                 type="button"
-                                disabled={actionLoading === row.productId + 'trigger'}
-                                onClick={() => triggerNotificationAction('trigger', row.productId)}
+                                disabled={actionLoading === row.productId + 'triggertargeted'}
+                                onClick={() => triggerNotificationAction('trigger', row.productId, 'targeted')}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#1e40af] text-white font-semibold hover:bg-[#1e3a8a] disabled:opacity-50 whitespace-nowrap"
                               >
                                 <Mail className="w-3 h-3" /> Notify Interested
@@ -863,11 +865,35 @@ export default function AdminNotesPanel() {
                             {row.isActive && row.sent > 0 && row.pending === 0 && (
                               <button
                                 type="button"
-                                disabled={actionLoading === row.productId + 'resend'}
-                                onClick={() => triggerNotificationAction('resend', row.productId)}
+                                disabled={actionLoading === row.productId + 'resendtargeted'}
+                                onClick={() => triggerNotificationAction('resend', row.productId, 'targeted')}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-700 text-white font-semibold hover:bg-emerald-800 disabled:opacity-50 whitespace-nowrap"
                               >
                                 <RefreshCw className="w-3 h-3" /> Send Again
+                              </button>
+                            )}
+                            {row.isActive && row.pending === 0 && (
+                              <button
+                                type="button"
+                                disabled={actionLoading === row.productId + (row.sent > 0 ? 'resendall' : 'triggerall')}
+                                onClick={() => {
+                                  const totalAll = notifData?.totalEligibleRegisteredUsers ?? 0;
+                                  if (
+                                    confirm(
+                                      `Send "${row.productName}" to ALL categories (~${totalAll} clean users across Engineering, Nursing, KEA, FDA/SDA, skipping existing buyers)?`
+                                    )
+                                  ) {
+                                    void triggerNotificationAction(
+                                      row.sent > 0 ? 'resend' : 'trigger',
+                                      row.productId,
+                                      'all'
+                                    );
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold disabled:opacity-50 whitespace-nowrap"
+                                title="Explicit manual send to all categories for this product only"
+                              >
+                                <Mail className="w-3 h-3" /> All Categories
                               </button>
                             )}
                           </div>

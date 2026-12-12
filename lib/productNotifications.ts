@@ -259,13 +259,14 @@ export async function getEligibleRegisteredUsers(): Promise<EligibleUser[]> {
 
 export function filterUsersForProduct(
   profile: TargetedAudienceProfile,
-  product: { _id: unknown; name?: string; description?: string; category?: string }
+  product: { _id: unknown; name?: string; description?: string; category?: string },
+  scope: 'targeted' | 'all' = 'targeted'
 ): { segment: ProductAudienceSegment; recipients: EligibleUser[] } {
   const pid = String(product._id);
   const segment = classifyProductSegment(product);
 
   const recipients = profile.users
-    .filter((u) => u.segments.has(segment) && !u.paidProductIds.has(pid))
+    .filter((u) => !u.paidProductIds.has(pid) && (scope === 'all' || u.segments.has(segment)))
     .map((u) => ({ email: u.email, studentName: u.studentName }));
 
   return { segment, recipients };
@@ -311,11 +312,13 @@ export async function getNextProductRound(productId: string): Promise<number> {
  */
 export async function enqueueProductLaunchNotifications(
   productId: string,
-  round = 1
+  round = 1,
+  scope: 'targeted' | 'all' = 'targeted'
 ): Promise<{
   queued: number;
   totalEligible: number;
   round: number;
+  scope: 'targeted' | 'all';
   segment?: ProductAudienceSegment;
   segmentLabel?: string;
   skippedReason?: string;
@@ -324,18 +327,18 @@ export async function enqueueProductLaunchNotifications(
 
   const product = (await NotesProduct.findById(productId).lean()) as INotesProduct | null;
   if (!product) {
-    return { queued: 0, totalEligible: 0, round, skippedReason: 'Product not found' };
+    return { queued: 0, totalEligible: 0, round, scope, skippedReason: 'Product not found' };
   }
   if (!product.isActive) {
-    return { queued: 0, totalEligible: 0, round, skippedReason: 'Product is inactive/draft' };
+    return { queued: 0, totalEligible: 0, round, scope, skippedReason: 'Product is inactive/draft' };
   }
 
   const profile = await getTargetedAudienceProfile();
-  const { segment, recipients } = filterUsersForProduct(profile, product);
-  const segmentLabel = AUDIENCE_SEGMENT_LABELS[segment];
+  const { segment, recipients } = filterUsersForProduct(profile, product, scope);
+  const segmentLabel = scope === 'all' ? 'All Categories' : AUDIENCE_SEGMENT_LABELS[segment];
 
   if (recipients.length === 0) {
-    return { queued: 0, totalEligible: 0, round, segment, segmentLabel };
+    return { queued: 0, totalEligible: 0, round, scope, segment, segmentLabel };
   }
 
   const ops = recipients.map((u) => ({
@@ -370,6 +373,7 @@ export async function enqueueProductLaunchNotifications(
     queued: result.upsertedCount ?? 0,
     totalEligible: recipients.length,
     round,
+    scope,
     segment,
     segmentLabel,
   };
