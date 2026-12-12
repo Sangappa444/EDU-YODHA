@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import NotesProduct, { INotesProduct } from '@/lib/models/NotesProduct';
 import ProductNotificationLog, { IProductNotificationLog } from '@/lib/models/ProductNotificationLog';
-import { isBasicEmailValid } from '@/lib/emailValidation';
+import { checkEmail, isBasicEmailValid } from '@/lib/emailValidation';
 import { sendProductLaunchEmail } from '@/lib/email';
 
 const SUPPRESSED_BOUNCE_EMAILS = new Set([
@@ -11,6 +11,22 @@ const SUPPRESSED_BOUNCE_EMAILS = new Set([
   'khanumf231@gmail.com',
   'teenamatilda05@email.com',
 ]);
+
+function isDeliverableStudentEmail(email: string): boolean {
+  if (!isBasicEmailValid(email) || SUPPRESSED_BOUNCE_EMAILS.has(email)) return false;
+  if (!checkEmail(email).valid) return false;
+  if (
+    /@(eduyodha\.com|example\.(com|org|net)|hmail\.com|gma\.com|gmail\.vom|gimal\.com|gmail\.comk|dyre\.ko|iugigu\.ko|mali\.con)$/i.test(
+      email
+    )
+  ) {
+    return false;
+  }
+  if (/^(test|fakemail|zaproxy|security-audit|google_user_)/i.test(email)) {
+    return false;
+  }
+  return true;
+}
 
 export interface EligibleUser {
   email: string;
@@ -30,7 +46,7 @@ export async function getEligibleRegisteredUsers(): Promise<EligibleUser[]> {
   const collect = (rawEmail?: unknown, rawName?: unknown) => {
     if (typeof rawEmail !== 'string') return;
     const email = rawEmail.trim().toLowerCase();
-    if (!isBasicEmailValid(email) || SUPPRESSED_BOUNCE_EMAILS.has(email)) return;
+    if (!isDeliverableStudentEmail(email)) return;
     const name = typeof rawName === 'string' ? rawName.trim() : '';
     const existingName = userMap.get(email);
     if (existingName === undefined || (!existingName && name)) {

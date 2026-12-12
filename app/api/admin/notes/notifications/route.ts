@@ -4,7 +4,11 @@ import { verifyAdminRequest } from '@/lib/adminAuth';
 import NotesProduct, { INotesProduct } from '@/lib/models/NotesProduct';
 import NotesOrder from '@/lib/models/NotesOrder';
 import ProductNotificationLog from '@/lib/models/ProductNotificationLog';
-import { sendProductLaunchEmail } from '@/lib/email';
+import {
+  buildProductLaunchEmailContent,
+  getNotesSenderEmail,
+  sendProductLaunchEmail,
+} from '@/lib/email';
 import {
   enqueueProductLaunchNotifications,
   getEligibleRegisteredUsers,
@@ -126,10 +130,46 @@ export async function GET(req: NextRequest) {
     lastError: l.lastError || '',
   }));
 
+  const previewProductId = req.nextUrl.searchParams.get('previewProductId') || '';
+  const previewTarget =
+    (previewProductId ? products.find((p) => String(p._id) === previewProductId) : undefined) ??
+    products.find((p) => p.isActive) ??
+    products[0];
+
+  let preview: {
+    productId: string;
+    productName: string;
+    from: string;
+    replyTo: string;
+    subject: string;
+    html: string;
+  } | null = null;
+
+  if (previewTarget) {
+    const built = buildProductLaunchEmailContent({
+      studentName: 'Student',
+      productId: String(previewTarget._id),
+      productName: previewTarget.name,
+      productDescription: previewTarget.description,
+      price: previewTarget.price,
+      imageUrl: previewTarget.imageUrl,
+      features: previewTarget.features,
+    });
+    preview = {
+      productId: String(previewTarget._id),
+      productName: previewTarget.name,
+      from: `EDU YODHA LLP <${getNotesSenderEmail()}>`,
+      replyTo: 'eduyodha1@gmail.com',
+      subject: built.subject,
+      html: built.html,
+    };
+  }
+
   return NextResponse.json({
     success: true,
     totalEligibleRegisteredUsers: eligibleUsers.length,
     perProduct,
+    preview,
     recentLaunchLogs: formattedLaunchLogs,
     checkoutReminders: {
       totalPendingOrdersMarkedSent: reminderCount,
