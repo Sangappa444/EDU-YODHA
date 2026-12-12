@@ -30,6 +30,9 @@ interface ProductNotificationStat {
   productName: string;
   price: number;
   isActive: boolean;
+  segment?: string;
+  segmentLabel?: string;
+  targetedEligible?: number;
   totalEligible: number;
   sent: number;
   pending: number;
@@ -67,6 +70,13 @@ interface EmailPreviewData {
 
 interface NotificationDashboardData {
   totalEligibleRegisteredUsers: number;
+  segmentCounts?: {
+    engineering?: number;
+    nursing?: number;
+    kea?: number;
+    fda_sda?: number;
+    others?: number;
+  };
   perProduct: ProductNotificationStat[];
   preview: EmailPreviewData | null;
   recentLaunchLogs: LaunchLogRow[];
@@ -208,6 +218,8 @@ export default function AdminNotesPanel() {
         success: boolean;
         sentTo?: string;
         queued?: number;
+        totalEligible?: number;
+        segmentLabel?: string;
         batch?: { sent: number; failed: number; remaining: number };
         error?: string;
       };
@@ -217,7 +229,7 @@ export default function AdminNotesPanel() {
         setNotifFeedback(`Test launch email sent to ${d.sentTo}.`);
       } else if (mode === 'trigger') {
         setNotifFeedback(
-          `Queued ${d.queued ?? 0} eligible recipients; sent ${d.batch?.sent ?? 0} immediately (${d.batch?.remaining ?? 0} remaining in 2-min cron queue).`
+          `Targeted ${d.segmentLabel ?? 'matching category'} only: queued ${d.queued ?? 0} interested recipients (skipped other categories & existing buyers); sent ${d.batch?.sent ?? 0} immediately (${d.batch?.remaining ?? 0} remaining in 2-min cron queue).`
         );
       } else {
         setNotifFeedback(`Retried failed deliveries: ${d.batch?.sent ?? 0} sent, ${d.batch?.remaining ?? 0} remaining.`);
@@ -565,6 +577,34 @@ export default function AdminNotesPanel() {
               </div>
             </div>
 
+            {/* Interest-Segmented Audience Breakdown (No Cross-Category Mixing) */}
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h4 className="text-xs font-bold text-[#0f172a] uppercase tracking-wide">
+                    Smart Category-Targeted Audiences (Interested Users Only)
+                  </h4>
+                  <p className="text-[11px] text-slate-600 mt-0.5">
+                    Each product automatically emails only students interested in that category and skips students who already purchased it.
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                {[
+                  { label: 'Engineering / VTU', count: notifData?.segmentCounts?.engineering ?? 0, cls: 'bg-blue-50 border-blue-200 text-blue-900' },
+                  { label: 'BSc Nursing / RGUHS', count: notifData?.segmentCounts?.nursing ?? 0, cls: 'bg-emerald-50 border-emerald-200 text-emerald-900' },
+                  { label: 'KEA / PU Lecturer', count: notifData?.segmentCounts?.kea ?? 0, cls: 'bg-purple-50 border-purple-200 text-purple-900' },
+                  { label: 'FDA / SDA Exams', count: notifData?.segmentCounts?.fda_sda ?? 0, cls: 'bg-amber-50 border-amber-200 text-amber-900' },
+                  { label: 'General / Others', count: notifData?.segmentCounts?.others ?? 0, cls: 'bg-white border-slate-200 text-slate-800' },
+                ].map((seg) => (
+                  <div key={seg.label} className={`rounded-lg border px-3 py-2 ${seg.cls}`}>
+                    <p className="text-[11px] font-medium opacity-80">{seg.label}</p>
+                    <p className="text-lg font-bold">{seg.count}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             {/* Rendered Official Product Email Template Preview (Matches VTU Campaign Style) */}
             {showEmailPreview && notifData?.preview && (
               <div className="border border-blue-200 rounded-xl overflow-hidden bg-white">
@@ -606,7 +646,10 @@ export default function AdminNotesPanel() {
             {/* Per-Product Launch Email Status Table */}
             <div className="border border-slate-200 rounded-xl overflow-hidden">
               <div className="bg-slate-50 px-5 py-3 border-b border-slate-200 flex items-center justify-between">
-                <h4 className="text-sm font-bold text-[#0f172a]">Automated Product Launch Notifications (Per Product)</h4>
+                <div>
+                  <h4 className="text-sm font-bold text-[#0f172a]">Category-Targeted Product Notifications (Per Product)</h4>
+                  <p className="text-[11px] text-slate-500">Only sends to users whose interest matches the product category and who have not already purchased it.</p>
+                </div>
                 <button
                   type="button"
                   disabled={actionLoading === 'allretry'}
@@ -621,8 +664,9 @@ export default function AdminNotesPanel() {
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
                     <tr>
                       <th className="text-left px-4 py-3">Product</th>
+                      <th className="text-left px-4 py-3">Target Category</th>
                       <th className="text-left px-4 py-3">Notification Status</th>
-                      <th className="text-left px-4 py-3">Eligible</th>
+                      <th className="text-left px-4 py-3">Interested</th>
                       <th className="text-left px-4 py-3">Sent</th>
                       <th className="text-left px-4 py-3">Pending</th>
                       <th className="text-left px-4 py-3">Failed</th>
@@ -637,6 +681,11 @@ export default function AdminNotesPanel() {
                           <span className="ml-2 text-slate-400 font-normal">₹{row.price}</span>
                         </td>
                         <td className="px-4 py-3">
+                          <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium whitespace-nowrap">
+                            {row.segmentLabel || 'General'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
                           <span className={`px-2 py-0.5 rounded-full font-semibold ${
                             row.status === 'Completed' ? 'bg-green-100 text-green-700' :
                             row.status === 'Sending in Progress' ? 'bg-blue-100 text-blue-700' :
@@ -646,7 +695,9 @@ export default function AdminNotesPanel() {
                             {row.status}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-slate-600">{row.totalEligible}</td>
+                        <td className="px-4 py-3 text-slate-700 font-medium">
+                          {row.targetedEligible ?? row.totalEligible}
+                        </td>
                         <td className="px-4 py-3 font-semibold text-green-700">{row.sent}</td>
                         <td className="px-4 py-3 text-amber-700">{row.pending}</td>
                         <td className="px-4 py-3 text-red-600">{row.failed}</td>
@@ -678,7 +729,7 @@ export default function AdminNotesPanel() {
                                 onClick={() => triggerNotificationAction('trigger', row.productId)}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#1e40af] text-white font-semibold hover:bg-[#1e3a8a] disabled:opacity-50"
                               >
-                                <Mail className="w-3 h-3" /> Notify All
+                                <Mail className="w-3 h-3" /> Notify Interested
                               </button>
                             )}
                           </div>

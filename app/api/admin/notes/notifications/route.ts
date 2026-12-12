@@ -10,8 +10,10 @@ import {
   sendProductLaunchEmail,
 } from '@/lib/email';
 import {
+  AUDIENCE_SEGMENT_LABELS,
   enqueueProductLaunchNotifications,
-  getEligibleRegisteredUsers,
+  filterUsersForProduct,
+  getTargetedAudienceProfile,
   processProductNotificationBatch,
 } from '@/lib/productNotifications';
 
@@ -24,10 +26,10 @@ export async function GET(req: NextRequest) {
 
   await connectDB();
 
-  const [products, eligibleUsers, logAgg, recentLaunchLogs, reminderCount, recentReminders] =
+  const [products, audienceProfile, logAgg, recentLaunchLogs, reminderCount, recentReminders] =
     await Promise.all([
       NotesProduct.find().sort({ createdAt: -1 }).lean() as unknown as Promise<INotesProduct[]>,
-      getEligibleRegisteredUsers(),
+      getTargetedAudienceProfile(),
       ProductNotificationLog.aggregate<{
         _id: { productId: unknown; status: string };
         count: number;
@@ -64,6 +66,9 @@ export async function GET(req: NextRequest) {
     const pid = String(p._id);
     const counts = statsMap.get(pid) ?? { sent: 0, pending: 0, failed: 0 };
     const total = counts.sent + counts.pending + counts.failed;
+    const { segment, recipients } = filterUsersForProduct(audienceProfile, p);
+    const targetedEligible = recipients.length;
+
     let status: string = 'Not Sent';
     if (!p.isActive) status = 'Draft / Inactive';
     else if (total === 0) status = 'Not Triggered';
@@ -76,7 +81,10 @@ export async function GET(req: NextRequest) {
       productName: p.name,
       price: p.price,
       isActive: p.isActive,
-      totalEligible: total || eligibleUsers.length,
+      segment,
+      segmentLabel: AUDIENCE_SEGMENT_LABELS[segment],
+      targetedEligible,
+      totalEligible: total > 0 ? total : targetedEligible,
       sent: counts.sent,
       pending: counts.pending,
       failed: counts.failed,
@@ -167,7 +175,8 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     success: true,
-    totalEligibleRegisteredUsers: eligibleUsers.length,
+    totalEligibleRegisteredUsers: audienceProfile.totalUniqueCleanUsers,
+    segmentCounts: audienceProfile.segmentCounts,
     perProduct,
     preview,
     recentLaunchLogs: formattedLaunchLogs,
