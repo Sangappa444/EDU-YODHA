@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   BookOpen, Plus, Edit2, Trash2, RefreshCw, CheckCircle2,
-  XCircle, AlertCircle, Eye, ExternalLink, Search, Download, Copy, Check
+  XCircle, AlertCircle, Eye, ExternalLink, Search, Download, Copy, Check, Mail, Send
 } from 'lucide-react';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -15,12 +15,55 @@ interface Product {
   name: string;
   description: string;
   price: number;
+  imageUrl?: string;
+  features?: string;
   googleDriveFolderId: string;
   backupFolderIds?: string[];
   maxUsersPerFolder?: number;
   grantedCount?: number;
   isActive: boolean;
   category: NotesCategory;
+}
+
+interface ProductNotificationStat {
+  productId: string;
+  productName: string;
+  price: number;
+  isActive: boolean;
+  totalEligible: number;
+  sent: number;
+  pending: number;
+  failed: number;
+  status: string;
+}
+
+interface LaunchLogRow {
+  id: string;
+  productName: string;
+  email: string;
+  studentName: string;
+  status: 'pending' | 'sent' | 'failed';
+  attempts: number;
+  sentAt: string | null;
+  lastError: string;
+}
+
+interface ReminderRow {
+  id: string;
+  studentName: string;
+  email: string;
+  productName: string;
+  sentAt: string | null;
+}
+
+interface NotificationDashboardData {
+  totalEligibleRegisteredUsers: number;
+  perProduct: ProductNotificationStat[];
+  recentLaunchLogs: LaunchLogRow[];
+  checkoutReminders: {
+    totalPendingOrdersMarkedSent: number;
+    recentUniqueSent: ReminderRow[];
+  };
 }
 
 interface PopulatedProduct {
@@ -65,9 +108,13 @@ function StatusBadge({ status }: { status: string }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function AdminNotesPanel() {
-  const [tab, setTab] = useState<'products' | 'orders'>('products');
+  const [tab, setTab] = useState<'products' | 'orders' | 'notifications'>('products');
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [notifData, setNotifData] = useState<NotificationDashboardData | null>(null);
+  const [notifLogView, setNotifLogView] = useState<'launch' | 'reminders'>('reminders');
+  const [testEmailInput, setTestEmailInput] = useState('eduyodha1@gmail.com');
+  const [notifFeedback, setNotifFeedback] = useState('');
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [actionLoading, setActionLoading] = useState<string>('');
@@ -80,6 +127,8 @@ export default function AdminNotesPanel() {
     name: '',
     description: '',
     price: '',
+    imageUrl: '',
+    features: '',
     googleDriveFolderId: '',
     backupFolderIds: '',
     maxUsersPerFolder: '450',
@@ -104,11 +153,61 @@ export default function AdminNotesPanel() {
     setOrders(d.orders ?? []);
   }, [search]);
 
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/notes/notifications');
+      const d = (await res.json()) as { success?: boolean } & NotificationDashboardData;
+      if (d.success) setNotifData(d);
+    } catch {
+      // non-fatal
+    }
+  }, []);
+
   const refresh = useCallback(async () => {
     setLoading(true);
-    await Promise.all([fetchProducts(), fetchOrders()]);
+    await Promise.all([fetchProducts(), fetchOrders(), fetchNotifications()]);
     setLoading(false);
-  }, [fetchProducts, fetchOrders]);
+  }, [fetchProducts, fetchOrders, fetchNotifications]);
+
+  async function triggerNotificationAction(
+    mode: 'test' | 'trigger' | 'retry',
+    productId?: string
+  ) {
+    setActionLoading((productId ?? 'all') + mode);
+    setNotifFeedback('');
+    try {
+      const res = await fetch('/api/admin/notes/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode,
+          productId,
+          testEmail: testEmailInput.trim(),
+        }),
+      });
+      const d = (await res.json()) as {
+        success: boolean;
+        sentTo?: string;
+        queued?: number;
+        batch?: { sent: number; failed: number; remaining: number };
+        error?: string;
+      };
+      if (!d.success) {
+        setNotifFeedback(d.error || 'Notification action failed.');
+      } else if (mode === 'test') {
+        setNotifFeedback(`Test launch email sent to ${d.sentTo}.`);
+      } else if (mode === 'trigger') {
+        setNotifFeedback(
+          `Queued ${d.queued ?? 0} eligible recipients; sent ${d.batch?.sent ?? 0} immediately (${d.batch?.remaining ?? 0} remaining in 2-min cron queue).`
+        );
+      } else {
+        setNotifFeedback(`Retried failed deliveries: ${d.batch?.sent ?? 0} sent, ${d.batch?.remaining ?? 0} remaining.`);
+      }
+      await fetchNotifications();
+    } finally {
+      setActionLoading('');
+    }
+  }
 
   useEffect(() => { refresh(); }, [refresh]);
 
@@ -141,8 +240,8 @@ export default function AdminNotesPanel() {
     });
     setShowForm(false);
     setEditingProduct(null);
-    setProductForm({ name: '', description: '', price: '', googleDriveFolderId: '', backupFolderIds: '', maxUsersPerFolder: '450', isActive: true, category: 'others' });
-    await fetchProducts();
+    setProductForm({ name: '', description: '', price: '', imageUrl: '', features: '', googleDriveFolderId: '', backupFolderIds: '', maxUsersPerFolder: '450', isActive: true, category: 'others' });
+    await Promise.all([fetchProducts(), fetchNotifications()]);
   }
 
   async function cloneBatchFolder(product: Product) {
@@ -247,6 +346,12 @@ export default function AdminNotesPanel() {
             >
               <CheckCircle2 className="w-4 h-4" /> Orders ({orders.length})
             </button>
+            <button
+              onClick={() => setTab('notifications')}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${tab === 'notifications' ? 'bg-[#1e40af] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+            >
+              <Mail className="w-4 h-4" /> Email Notifications
+            </button>
           </div>
 
           <div className="flex items-center gap-2">
@@ -268,7 +373,7 @@ export default function AdminNotesPanel() {
             )}
             {tab === 'products' && (
               <button
-                onClick={() => { setShowForm(true); setEditingProduct(null); setProductForm({ name: '', description: '', price: '', googleDriveFolderId: '', backupFolderIds: '', maxUsersPerFolder: '450', isActive: true, category: 'others' }); }}
+                onClick={() => { setShowForm(true); setEditingProduct(null); setProductForm({ name: '', description: '', price: '', imageUrl: '', features: '', googleDriveFolderId: '', backupFolderIds: '', maxUsersPerFolder: '450', isActive: true, category: 'others' }); }}
                 className="flex items-center gap-2 bg-[#1e40af] text-white px-4 py-2 rounded-lg text-sm font-semibold"
               >
                 <Plus className="w-4 h-4" /> Add Product
@@ -353,6 +458,8 @@ export default function AdminNotesPanel() {
                                 name: p.name,
                                 description: p.description,
                                 price: String(p.price),
+                                imageUrl: p.imageUrl ?? '',
+                                features: p.features ?? '',
                                 googleDriveFolderId: p.googleDriveFolderId,
                                 backupFolderIds: (p.backupFolderIds ?? []).join(', '),
                                 maxUsersPerFolder: String(p.maxUsersPerFolder || 450),
@@ -384,6 +491,201 @@ export default function AdminNotesPanel() {
                 </tbody>
               </table>
             )}
+          </div>
+        ) : tab === 'notifications' ? (
+          /* ─── Email Notifications Status & Delivery Proof ─── */
+          <div className="p-6 space-y-6">
+            {notifFeedback && (
+              <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 font-medium">
+                {notifFeedback}
+              </div>
+            )}
+
+            {/* Summary Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs text-slate-500">Eligible Registered Students</p>
+                <p className="text-2xl font-bold text-[#0f172a] mt-1">
+                  {notifData?.totalEligibleRegisteredUsers ?? 0}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-1">Auto-notified when new active products publish</p>
+              </div>
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                <p className="text-xs text-emerald-700">Checkout Reminder Emails Sent</p>
+                <p className="text-2xl font-bold text-emerald-800 mt-1">
+                  {notifData?.checkoutReminders.totalPendingOrdersMarkedSent ?? 0}
+                </p>
+                <p className="text-[11px] text-emerald-700/80 mt-1">Unpaid product form leads contacted via notes@eduyodha.com</p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+                <label className="block text-xs font-semibold text-slate-600">Test Email Address (Preview Before Bulk)</label>
+                <input
+                  type="email"
+                  value={testEmailInput}
+                  onChange={(e) => setTestEmailInput(e.target.value)}
+                  placeholder="your-test@gmail.com"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800"
+                />
+              </div>
+            </div>
+
+            {/* Per-Product Launch Email Status Table */}
+            <div className="border border-slate-200 rounded-xl overflow-hidden">
+              <div className="bg-slate-50 px-5 py-3 border-b border-slate-200 flex items-center justify-between">
+                <h4 className="text-sm font-bold text-[#0f172a]">Automated Product Launch Notifications (Per Product)</h4>
+                <button
+                  type="button"
+                  disabled={actionLoading === 'allretry'}
+                  onClick={() => triggerNotificationAction('retry')}
+                  className="text-xs font-semibold text-[#1e40af] hover:underline disabled:opacity-50"
+                >
+                  Retry All Failed
+                </button>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
+                    <tr>
+                      <th className="text-left px-4 py-3">Product</th>
+                      <th className="text-left px-4 py-3">Notification Status</th>
+                      <th className="text-left px-4 py-3">Eligible</th>
+                      <th className="text-left px-4 py-3">Sent</th>
+                      <th className="text-left px-4 py-3">Pending</th>
+                      <th className="text-left px-4 py-3">Failed</th>
+                      <th className="text-left px-4 py-3">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(notifData?.perProduct ?? []).map((row) => (
+                      <tr key={row.productId} className="hover:bg-slate-50">
+                        <td className="px-4 py-3 font-semibold text-[#0f172a]">
+                          {row.productName}
+                          <span className="ml-2 text-slate-400 font-normal">₹{row.price}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className={`px-2 py-0.5 rounded-full font-semibold ${
+                            row.status === 'Completed' ? 'bg-green-100 text-green-700' :
+                            row.status === 'Sending in Progress' ? 'bg-blue-100 text-blue-700' :
+                            row.status === 'Completed with Failures' ? 'bg-red-100 text-red-700' :
+                            'bg-slate-100 text-slate-600'
+                          }`}>
+                            {row.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">{row.totalEligible}</td>
+                        <td className="px-4 py-3 font-semibold text-green-700">{row.sent}</td>
+                        <td className="px-4 py-3 text-amber-700">{row.pending}</td>
+                        <td className="px-4 py-3 text-red-600">{row.failed}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={actionLoading === row.productId + 'test'}
+                              onClick={() => triggerNotificationAction('test', row.productId)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-medium disabled:opacity-50"
+                            >
+                              <Send className="w-3 h-3" /> Test
+                            </button>
+                            {row.isActive && (
+                              <button
+                                type="button"
+                                disabled={actionLoading === row.productId + 'trigger'}
+                                onClick={() => triggerNotificationAction('trigger', row.productId)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#1e40af] text-white font-semibold hover:bg-[#1e3a8a] disabled:opacity-50"
+                              >
+                                <Mail className="w-3 h-3" /> Notify All
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Live Delivery Proof Logs */}
+            <div className="border border-slate-200 rounded-xl overflow-hidden">
+              <div className="bg-slate-50 px-5 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-bold text-[#0f172a]">Verified Sent Email Logs (Live Database Proof)</h4>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNotifLogView('reminders')}
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold ${notifLogView === 'reminders' ? 'bg-[#1e40af] text-white' : 'bg-white border border-slate-200 text-slate-600'}`}
+                  >
+                    Checkout Reminders ({notifData?.checkoutReminders.recentUniqueSent.length ?? 0}+ shown)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNotifLogView('launch')}
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold ${notifLogView === 'launch' ? 'bg-[#1e40af] text-white' : 'bg-white border border-slate-200 text-slate-600'}`}
+                  >
+                    Product Launch Logs ({notifData?.recentLaunchLogs.length ?? 0})
+                  </button>
+                </div>
+              </div>
+              <div className="overflow-x-auto max-h-96 overflow-y-auto">
+                {notifLogView === 'reminders' ? (
+                  <table className="w-full text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase sticky top-0">
+                      <tr>
+                        <th className="text-left px-4 py-2.5">Student Name</th>
+                        <th className="text-left px-4 py-2.5">Email</th>
+                        <th className="text-left px-4 py-2.5">Product Link Sent</th>
+                        <th className="text-left px-4 py-2.5">Sent At</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {(notifData?.checkoutReminders.recentUniqueSent ?? []).length === 0 ? (
+                        <tr><td colSpan={4} className="text-center py-8 text-slate-400">No reminder logs yet.</td></tr>
+                      ) : (
+                        (notifData?.checkoutReminders.recentUniqueSent ?? []).map((r) => (
+                          <tr key={r.id} className="hover:bg-slate-50">
+                            <td className="px-4 py-2.5 font-medium text-[#0f172a]">{r.studentName}</td>
+                            <td className="px-4 py-2.5 text-slate-600">{r.email}</td>
+                            <td className="px-4 py-2.5 text-slate-700">{r.productName}</td>
+                            <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">
+                              {r.sentAt ? new Date(r.sentAt).toLocaleString('en-IN') : '—'}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                ) : (
+                  <table className="w-full text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase sticky top-0">
+                      <tr>
+                        <th className="text-left px-4 py-2.5">Email</th>
+                        <th className="text-left px-4 py-2.5">Product</th>
+                        <th className="text-left px-4 py-2.5">Status</th>
+                        <th className="text-left px-4 py-2.5">Sent At</th>
+                        <th className="text-left px-4 py-2.5">Details</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {(notifData?.recentLaunchLogs ?? []).length === 0 ? (
+                        <tr><td colSpan={5} className="text-center py-8 text-slate-400">No product launch logs yet — publishing a new active product triggers this automatically.</td></tr>
+                      ) : (
+                        (notifData?.recentLaunchLogs ?? []).map((l) => (
+                          <tr key={l.id} className="hover:bg-slate-50">
+                            <td className="px-4 py-2.5 font-medium text-[#0f172a]">{l.email}</td>
+                            <td className="px-4 py-2.5 text-slate-700">{l.productName}</td>
+                            <td className="px-4 py-2.5"><StatusBadge status={l.status} /></td>
+                            <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">
+                              {l.sentAt ? new Date(l.sentAt).toLocaleString('en-IN') : '—'}
+                            </td>
+                            <td className="px-4 py-2.5 text-red-600 max-w-[220px] truncate">{l.lastError || '—'}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
           </div>
         ) : (
           /* ─── Orders Table ─── */
@@ -453,7 +755,7 @@ export default function AdminNotesPanel() {
       {/* Product Form Modal */}
       {showForm && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4" onClick={() => setShowForm(false)}>
-          <div className="bg-white rounded-2xl p-8 max-w-lg w-full shadow-2xl" onClick={e => e.stopPropagation()}>
+          <div className="bg-white rounded-2xl p-8 max-w-lg w-full shadow-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <h3 className="text-xl font-bold text-[#0f172a] mb-6">{editingProduct ? 'Edit Product' : 'Add Notes Product'}</h3>
             {productFormError && (
               <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 mb-4 flex items-center gap-2">
@@ -462,9 +764,11 @@ export default function AdminNotesPanel() {
             )}
             <div className="space-y-4">
               {[
-                { id: 'name', label: 'Subject / Product Name', placeholder: 'e.g. Parallel Computing' },
-                { id: 'description', label: 'Description', placeholder: 'Short description of the subject' },
-                { id: 'price', label: 'Price (₹)', placeholder: '99', type: 'number' },
+                { id: 'name', label: 'Subject / Product Name', placeholder: 'e.g. VTU 5th Semester Notes' },
+                { id: 'description', label: 'Description', placeholder: 'Complete study materials for all modules.' },
+                { id: 'price', label: 'Price (₹)', placeholder: '199', type: 'number' },
+                { id: 'imageUrl', label: 'Product Image URL (optional)', placeholder: 'https://eduyodha.com/eduyodha-logo.jpg' },
+                { id: 'features', label: 'Key Features (optional, comma-separated)', placeholder: 'All 5 Modules PDF, Solved PYQs, Instant Drive Access' },
                 { id: 'googleDriveFolderId', label: 'Google Drive Folder ID', placeholder: 'Paste the Folder ID from Google Drive URL' },
               ].map(f => (
                 <div key={f.id}>
@@ -530,7 +834,7 @@ export default function AdminNotesPanel() {
                   onChange={e => setProductForm(prev => ({ ...prev, isActive: e.target.checked }))}
                   className="w-4 h-4 text-[#1e40af] rounded"
                 />
-                <span className="text-sm font-medium text-slate-700">Active (visible to students)</span>
+                <span className="text-sm font-medium text-slate-700">Active (visible &amp; auto-email registered students on publish)</span>
               </label>
             </div>
             <div className="flex gap-3 mt-6">
@@ -546,7 +850,7 @@ export default function AdminNotesPanel() {
       {/* Order Detail Modal */}
       {selectedOrder && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4" onClick={() => setSelectedOrder(null)}>
-          <div className="bg-white rounded-2xl p-8 max-w-lg w-full shadow-2xl" onClick={e => e.stopPropagation()}>
+          <div className="bg-white rounded-2xl p-8 max-w-lg w-full shadow-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <h3 className="text-xl font-bold text-[#0f172a] mb-5">Order Details</h3>
             <div className="space-y-3 text-sm mb-6">
               {[

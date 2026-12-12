@@ -1,0 +1,198 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { connectDB } from '@/lib/db';
+import { verifyAdminRequest } from '@/lib/adminAuth';
+import NotesProduct, { INotesProduct } from '@/lib/models/NotesProduct';
+import NotesOrder from '@/lib/models/NotesOrder';
+import ProductNotificationLog from '@/lib/models/ProductNotificationLog';
+import { sendProductLaunchEmail } from '@/lib/email';
+import {
+  enqueueProductLaunchNotifications,
+  getEligibleRegisteredUsers,
+  processProductNotificationBatch,
+} from '@/lib/productNotifications';
+
+export const maxDuration = 60;
+
+export async function GET(req: NextRequest) {
+  if (!(await verifyAdminRequest(req))) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  await connectDB();
+
+  const [products, eligibleUsers, logAgg, recentLaunchLogs, reminderCount, recentReminders] =
+    await Promise.all([
+      NotesProduct.find().sort({ createdAt: -1 }).lean() as unknown as Promise<INotesProduct[]>,
+      getEligibleRegisteredUsers(),
+      ProductNotificationLog.aggregate<{
+        _id: { productId: unknown; status: string };
+        count: number;
+      }>([
+        { $group: { _id: { productId: '$productId', status: '$status' }, count: { $sum: 1 } } },
+      ]),
+      ProductNotificationLog.find()
+        .sort({ updatedAt: -1 })
+        .limit(100)
+        .lean(),
+      NotesOrder.countDocuments({ paymentStatus: 'pending', reminderSentAt: { $ne: null } }),
+      NotesOrder.find({ paymentStatus: 'pending', reminderSentAt: { $ne: null } })
+        .sort({ reminderSentAt: -1 })
+        .limit(100)
+        .select('studentName studentEmail googleEmail productId reminderSentAt')
+        .lean(),
+    ]);
+
+  const prodNameMap = new Map<string, string>(
+    products.map((p) => [String(p._id), p.name])
+  );
+
+  const statsMap = new Map<string, { sent: number; pending: number; failed: number }>();
+  for (const row of logAgg) {
+    const pid = String(row._id.productId);
+    const current = statsMap.get(pid) ?? { sent: 0, pending: 0, failed: 0 };
+    if (row._id.status === 'sent') current.sent = row.count;
+    else if (row._id.status === 'pending') current.pending = row.count;
+    else if (row._id.status === 'failed') current.failed = row.count;
+    statsMap.set(pid, current);
+  }
+
+  const perProduct = products.map((p) => {
+    const pid = String(p._id);
+    const counts = statsMap.get(pid) ?? { sent: 0, pending: 0, failed: 0 };
+    const total = counts.sent + counts.pending + counts.failed;
+    let status: string = 'Not Sent';
+    if (!p.isActive) status = 'Draft / Inactive';
+    else if (total === 0) status = 'Not Triggered';
+    else if (counts.pending > 0) status = 'Sending in Progress';
+    else if (counts.failed > 0) status = 'Completed with Failures';
+    else status = 'Completed';
+
+    return {
+      productId: pid,
+      productName: p.name,
+      price: p.price,
+      isActive: p.isActive,
+      totalEligible: total || eligibleUsers.length,
+      sent: counts.sent,
+      pending: counts.pending,
+      failed: counts.failed,
+      status,
+    };
+  });
+
+  // Deduplicate recent reminder rows by email for clear viewing
+  const seenRemEmails = new Set<string>();
+  const uniqueRecentReminders = [];
+  for (const r of recentReminders as unknown as Array<{
+    _id: unknown;
+    studentName?: string;
+    studentEmail?: string;
+    googleEmail?: string;
+    productId: unknown;
+    reminderSentAt?: Date;
+  }>) {
+    const email = (r.studentEmail || r.googleEmail || '').toLowerCase();
+    if (!email || seenRemEmails.has(email)) continue;
+    seenRemEmails.add(email);
+    uniqueRecentReminders.push({
+      id: String(r._id),
+      studentName: r.studentName || 'Student',
+      email,
+      productName: prodNameMap.get(String(r.productId)) || 'Study Material',
+      sentAt: r.reminderSentAt ?? null,
+    });
+  }
+
+  const formattedLaunchLogs = (
+    recentLaunchLogs as unknown as Array<{
+      _id: unknown;
+      productId: unknown;
+      email: string;
+      studentName?: string;
+      status: string;
+      attempts: number;
+      sentAt?: Date;
+      lastError?: string;
+      updatedAt?: Date;
+    }>
+  ).map((l) => ({
+    id: String(l._id),
+    productName: prodNameMap.get(String(l.productId)) || 'Study Material',
+    email: l.email,
+    studentName: l.studentName || '',
+    status: l.status,
+    attempts: l.attempts,
+    sentAt: l.sentAt ?? l.updatedAt ?? null,
+    lastError: l.lastError || '',
+  }));
+
+  return NextResponse.json({
+    success: true,
+    totalEligibleRegisteredUsers: eligibleUsers.length,
+    perProduct,
+    recentLaunchLogs: formattedLaunchLogs,
+    checkoutReminders: {
+      totalPendingOrdersMarkedSent: reminderCount,
+      recentUniqueSent: uniqueRecentReminders,
+    },
+  });
+}
+
+export async function POST(req: NextRequest) {
+  if (!(await verifyAdminRequest(req))) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  await connectDB();
+
+  const body = (await req.json()) as {
+    mode: 'test' | 'trigger' | 'retry';
+    productId?: string;
+    testEmail?: string;
+  };
+
+  if (body.mode === 'test') {
+    const testEmail = (body.testEmail || '').trim().toLowerCase();
+    if (!body.productId || !testEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(testEmail)) {
+      return NextResponse.json(
+        { success: false, error: 'Product and valid test email are required.' },
+        { status: 400 }
+      );
+    }
+    const product = (await NotesProduct.findById(body.productId).lean()) as INotesProduct | null;
+    if (!product) {
+      return NextResponse.json({ success: false, error: 'Product not found.' }, { status: 404 });
+    }
+    await sendProductLaunchEmail({
+      toEmail: testEmail,
+      studentName: 'Test Student',
+      productId: String(product._id),
+      productName: product.name,
+      productDescription: product.description,
+      price: product.price,
+      imageUrl: product.imageUrl,
+      features: product.features,
+    });
+    return NextResponse.json({ success: true, mode: 'test', sentTo: testEmail });
+  }
+
+  if (body.mode === 'trigger') {
+    if (!body.productId) {
+      return NextResponse.json({ success: false, error: 'productId required.' }, { status: 400 });
+    }
+    const enq = await enqueueProductLaunchNotifications(body.productId);
+    const batch = await processProductNotificationBatch(20);
+    return NextResponse.json({ success: true, ...enq, batch });
+  }
+
+  if (body.mode === 'retry') {
+    const filter = body.productId
+      ? { productId: body.productId, status: 'failed' }
+      : { status: 'failed' };
+    await ProductNotificationLog.updateMany(filter, { $set: { status: 'pending', attempts: 0 } });
+    const batch = await processProductNotificationBatch(20);
+    return NextResponse.json({ success: true, batch });
+  }
+
+  return NextResponse.json({ success: false, error: 'Invalid mode.' }, { status: 400 });
+}

@@ -13,6 +13,10 @@ import { connectDB } from '@/lib/db';
 import NotesProduct from '@/lib/models/NotesProduct';
 import NotesOrder from '@/lib/models/NotesOrder';
 import { cloneDriveFolder } from '@/lib/googleDrive';
+import {
+  enqueueProductLaunchNotifications,
+  processProductNotificationBatch,
+} from '@/lib/productNotifications';
 
 async function isAdmin(req: NextRequest): Promise<boolean> {
   try {
@@ -83,6 +87,8 @@ export async function POST(req: NextRequest) {
     name: string;
     description?: string;
     price: number;
+    imageUrl?: string;
+    features?: string;
     googleDriveFolderId: string;
     backupFolderIds?: string[] | string;
     maxUsersPerFolder?: number;
@@ -95,11 +101,29 @@ export async function POST(req: NextRequest) {
 
   const product = await NotesProduct.create({
     ...body,
+    imageUrl: typeof body.imageUrl === 'string' ? body.imageUrl.trim() : '',
+    features: typeof body.features === 'string' ? body.features.trim() : '',
     googleDriveFolderId: primaryId,
     backupFolderIds,
     maxUsersPerFolder,
   });
-  return NextResponse.json({ success: true, product });
+
+  // Automatically trigger launch email notification queue when published active
+  let notificationQueued = 0;
+  if (product.isActive) {
+    try {
+      const enq = await enqueueProductLaunchNotifications(String(product._id));
+      notificationQueued = enq.queued;
+      // Kick off first background batch immediately; remaining batches are processed every 2 min via cron
+      void processProductNotificationBatch(20).catch((err) =>
+        console.error('[products POST initial notification batch]', err)
+      );
+    } catch (err) {
+      console.error('[products POST enqueue notification failed]', err);
+    }
+  }
+
+  return NextResponse.json({ success: true, product, notificationQueued });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -136,7 +160,21 @@ export async function PATCH(req: NextRequest) {
     updates.maxUsersPerFolder = Math.min(550, Math.max(10, Number(updates.maxUsersPerFolder) || 450));
   }
 
+  const prevProduct = await NotesProduct.findById(id).select('isActive').lean() as { isActive?: boolean } | null;
   const product = await NotesProduct.findByIdAndUpdate(id, updates, { new: true });
+
+  // Trigger automated launch emails if product transitioned from draft/inactive → active
+  if (product && prevProduct && !prevProduct.isActive && product.isActive) {
+    try {
+      await enqueueProductLaunchNotifications(String(product._id));
+      void processProductNotificationBatch(20).catch((err) =>
+        console.error('[products PATCH initial notification batch]', err)
+      );
+    } catch (err) {
+      console.error('[products PATCH enqueue notification failed]', err);
+    }
+  }
+
   return NextResponse.json({ success: true, product });
 }
 

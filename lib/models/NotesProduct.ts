@@ -6,6 +6,8 @@ export interface INotesProduct extends Document {
   name: string;
   description: string;
   price: number; // INR
+  imageUrl?: string;
+  features?: string;
   googleDriveFolderId: string;
   backupFolderIds: string[];
   maxUsersPerFolder: number;
@@ -18,6 +20,8 @@ const NotesProductSchema = new Schema<INotesProduct>({
   name: { type: String, required: true, trim: true },
   description: { type: String, default: '' },
   price: { type: Number, required: true, min: 1 },
+  imageUrl: { type: String, default: '', trim: true },
+  features: { type: String, default: '' },
   googleDriveFolderId: { type: String, required: true, trim: true },
   backupFolderIds: { type: [String], default: [] },
   maxUsersPerFolder: { type: Number, default: 450, min: 10, max: 550 },

@@ -7,6 +7,7 @@ import { fulfillNotesOrder, getProductFolderCounts } from '@/lib/notesFulfillmen
 import { isBasicEmailValid, isUnfixableGoogleEmail } from '@/lib/emailValidation';
 import { reconcilePendingOrderWithRazorpay } from '@/lib/razorpayReconcile';
 import { sendAdminAlertEmail, sendPendingProductReminderEmail } from '@/lib/email';
+import { processProductNotificationBatch } from '@/lib/productNotifications';
 
 export const maxDuration = 60;
 
@@ -220,6 +221,14 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  // 5. Process next batch of automated product launch notification emails
+  let launchEmails = { processed: 0, sent: 0, failed: 0, remaining: 0 };
+  try {
+    launchEmails = await processProductNotificationBatch(40);
+  } catch (launchErr) {
+    console.error('[cron/retry-access] product launch notification batch failed:', launchErr);
+  }
+
   return NextResponse.json({
     success: true,
     reconciled,
@@ -230,5 +239,6 @@ export async function GET(req: NextRequest) {
     skippedMalformed,
     preCloned,
     remindersSent,
+    launchEmails,
   });
 }
