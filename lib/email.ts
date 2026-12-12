@@ -329,93 +329,71 @@ export function buildProductLaunchEmailContent(params: {
         ];
 
   const featuresHtml = finalFeatures
-    .map(
-      (f) =>
-        `<li style="margin:0 0 6px;color:#334155;font-size:14px;">✅ ${escapeHtml(f)}</li>`
-    )
+    .map((f) => `<li style="margin:0 0 6px;color:#334155;font-size:14px;">${escapeHtml(f)}</li>`)
     .join('');
 
   const productVisualHtml = hasCustomImage
-    ? `<div style="margin:0 0 18px;text-align:center;">
-         <img src="${escapeHtml(rawImg)}" alt="${safeProduct}" style="max-width:100%;width:100%;max-height:240px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0;display:block;" />
+    ? `<div style="margin:0 0 16px;">
+         <img src="${escapeHtml(rawImg)}" alt="${safeProduct}" style="max-width:100%;width:100%;max-height:220px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;display:block;" />
        </div>`
-    : `<div style="margin:0 0 18px;background:linear-gradient(135deg,#0f172a 0%,#1e40af 100%);border-radius:10px;padding:20px;text-align:center;">
-         <div style="display:inline-block;background:#ffffff;padding:8px 12px;border-radius:12px;margin-bottom:8px;">
-           <img src="https://eduyodha.com/eduyodha-logo.jpg" alt="EDU YODHA LLP" width="72" style="display:block;width:72px;height:auto;border:0;" />
-         </div>
-         <p style="margin:4px 0 0;color:#bfdbfe;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">
-           New Official Release · EDU YODHA
-         </p>
-       </div>`;
+    : '';
 
-  const subject = `🚀 New Product Available on EDU YODHA – Don't Miss Out!`;
+  const subject = `New on EDU YODHA: ${params.productName}`;
 
   const html = `
 <!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="font-family:Arial,Helvetica,sans-serif;background:#f8fafc;margin:0;padding:0;color:#1e293b;">
-  <div style="max-width:600px;margin:24px auto;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 4px 20px rgba(15,23,42,0.06);">
+  <div style="max-width:600px;margin:24px auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
     <!-- Official EDU YODHA Header -->
-    <div style="background:linear-gradient(135deg,#0f172a 0%,#1e40af 100%);padding:24px 28px;text-align:center;">
+    <div style="background:#0f172a;padding:22px 28px;text-align:center;">
       <div style="display:inline-block;background:#ffffff;padding:6px 10px;border-radius:10px;margin-bottom:10px;">
-        <img src="https://eduyodha.com/eduyodha-logo.jpg" alt="EDU YODHA LLP Official Logo" width="76" style="display:block;width:76px;height:auto;border:0;" />
+        <img src="https://eduyodha.com/eduyodha-logo.jpg" alt="EDU YODHA LLP" width="76" style="display:block;width:76px;height:auto;border:0;" />
       </div>
       <div>
-        <a href="https://eduyodha.com" style="color:#ffffff;font-size:20px;font-weight:800;text-decoration:none;letter-spacing:0.4px;">EDU YODHA LLP</a>
-        <p style="color:#93c5fd;font-size:12px;margin:4px 0 0;">VTU Internship Approved Company · Official Store</p>
+        <a href="https://eduyodha.com" style="color:#ffffff;font-size:20px;font-weight:700;text-decoration:none;letter-spacing:0.4px;">EDU YODHA LLP</a>
+        <p style="color:#cbd5e1;font-size:12px;margin:4px 0 0;">VTU Approved Company · Official Study Materials</p>
       </div>
     </div>
 
     <!-- Body -->
     <div style="padding:28px;font-size:15px;line-height:1.68;color:#334155;">
-      <p style="margin:0 0 12px;">Dear ${safeName},</p>
-      <p style="margin:0 0 12px;font-weight:700;color:#0f172a;">We have something new for you!</p>
-      <p style="margin:0 0 18px;">A new product has been added to <strong>EDU YODHA</strong>.</p>
+      <p style="margin:0 0 14px;">Dear ${safeName},</p>
+      <p style="margin:0 0 14px;">
+        A new study resource has been published on <a href="https://eduyodha.com/notes" style="color:#1e40af;font-weight:600;text-decoration:none;">eduyodha.com</a> and is now available for your exam preparation.
+      </p>
 
-      <!-- Dynamic Product Showcase Card -->
-      <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:20px;margin-bottom:22px;">
+      <!-- Official Highlighted Product Card -->
+      <div style="background:#f0f9ff;border-left:4px solid #1e40af;border-radius:8px;padding:18px 20px;margin:18px 0;">
         ${productVisualHtml}
-
-        <h2 style="margin:0 0 8px;color:#0f172a;font-size:20px;line-height:1.3;">${safeProduct}</h2>
-        <p style="margin:0 0 14px;color:#475569;font-size:14px;line-height:1.6;">${safeDesc}</p>
-
-        <ul style="margin:0 0 16px;padding-left:0;list-style:none;">
+        <p style="margin:0 0 6px;font-weight:700;color:#0f172a;font-size:17px;line-height:1.35;">${safeProduct}</p>
+        <p style="margin:0 0 12px;color:#334155;font-size:14px;line-height:1.6;">${safeDesc}</p>
+        <ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#334155;line-height:1.6;">
           ${featuresHtml}
         </ul>
-
-        <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:14px 16px;margin-bottom:16px;text-align:center;">
-          <p style="margin:0 0 4px;font-size:12px;color:#1e40af;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">
-            Don&apos;t Miss Out! Get Yours Today.
-          </p>
-          <p style="margin:0;font-size:24px;font-weight:800;color:#0f172a;">
-            Price: ₹${params.price}
-          </p>
-        </div>
-
-        <div style="text-align:center;">
-          <a href="${buyUrl}" style="display:inline-block;background:#1e40af;color:#ffffff;text-decoration:none;padding:14px 32px;border-radius:10px;font-weight:800;font-size:15px;letter-spacing:0.4px;">
-            BUY NOW →
-          </a>
-        </div>
+        <p style="margin:0 0 14px;font-size:16px;font-weight:700;color:#0f172a;">
+          Fee: <span style="color:#1e40af;">₹${params.price}</span>
+        </p>
+        <a href="${buyUrl}" style="display:inline-block;background:#1e40af;color:#ffffff;text-decoration:none;padding:11px 22px;border-radius:6px;font-weight:700;font-size:14px;">
+          Buy Now
+        </a>
       </div>
 
-      <p style="margin:0 0 12px;font-size:14px;color:#475569;text-align:center;">
-        Click the button above to view the product details and complete your purchase.
+      <p style="margin:0 0 14px;font-size:14px;color:#475569;">
+        Use the button above to review the subject details and complete your purchase. Access to Google Drive and your receipt are provided immediately after payment.
       </p>
-      <p style="margin:0 0 20px;font-size:14px;color:#334155;">
-        Stay connected with EDU YODHA for more educational updates and resources.
+
+      <p style="margin:0 0 18px;font-size:13px;color:#64748b;">
+        View your purchased notes anytime at <a href="https://eduyodha.com/my-orders" style="color:#1e40af;font-weight:600;">eduyodha.com/my-orders</a>.
       </p>
 
       <p style="margin:0;font-size:14px;">
-        Regards,<br>
-        <strong>Team EDU YODHA</strong><br>
-        Official Website: <a href="https://eduyodha.com" style="color:#1e40af;">https://eduyodha.com</a>
+        Best regards,<br>
+        <strong>Team EDU YODHA LLP</strong><br>
+        Website: <a href="https://eduyodha.com" style="color:#1e40af;">https://eduyodha.com</a><br>
+        Contact: <a href="mailto:eduyodha1@gmail.com" style="color:#1e40af;">eduyodha1@gmail.com</a>
       </p>
-    </div>
-
-    <div style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 28px;text-align:center;font-size:12px;color:#64748b;">
-      EDU YODHA LLP · <a href="https://eduyodha.com" style="color:#1e40af;text-decoration:none;">https://eduyodha.com</a> · <a href="https://eduyodha.com/my-orders" style="color:#1e40af;text-decoration:none;">My Orders</a>
     </div>
   </div>
 </body>
@@ -425,23 +403,21 @@ export function buildProductLaunchEmailContent(params: {
   const text = [
     `Dear ${params.studentName || 'Student'},`,
     '',
-    'We have something new for you!',
-    '',
-    'A new product has been added to EDU YODHA.',
+    'A new study resource has been published on eduyodha.com and is now available for your exam preparation.',
     '',
     `${params.productName}`,
     `${params.productDescription || 'Complete curated study materials with instant Google Drive access.'}`,
-    `Price: ₹${params.price}`,
+    `Fee: Rs.${params.price}`,
     '',
-    "Don't Miss Out! Get Yours Today.",
-    `BUY NOW: ${buyUrl}`,
+    `Buy Now: ${buyUrl}`,
     '',
-    'Click the link above to view the product details and complete your purchase.',
-    'Stay connected with EDU YODHA for more educational updates and resources.',
+    'Access to Google Drive and your receipt are provided immediately after payment.',
+    'View your purchased notes anytime at https://eduyodha.com/my-orders',
     '',
-    'Regards,',
-    'Team EDU YODHA',
-    'Official Website: https://eduyodha.com',
+    'Best regards,',
+    'Team EDU YODHA LLP',
+    'Website: https://eduyodha.com',
+    'Contact: eduyodha1@gmail.com',
   ].join('\n');
 
   return { subject, html, text };
