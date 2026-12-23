@@ -71,7 +71,12 @@ export async function POST(req: NextRequest) {
           razorpayPaymentId: order.razorpayPaymentId,
           productName: product?.name ?? 'Study Material',
           description: product?.description ?? '',
-          price: product?.price ?? 0,
+          price: order.originalPrice && order.originalPrice > 0 ? order.originalPrice : (product?.price ?? 0),
+          walletAmountUsed: order.walletAmountUsed ?? 0,
+          cashAmountPaid:
+            typeof order.cashAmountPaid === 'number' && order.originalPrice
+              ? order.cashAmountPaid
+              : (product?.price ?? 0),
           category: product?.category ?? 'others',
           accessStatus: order.accessStatus,
           lastError: order.lastError || '',

@@ -4,9 +4,21 @@ import { verifyAdminRequest } from '@/lib/adminAuth';
 import InternshipCampaignRecipient, {
   IInternshipCampaignRecipient,
 } from '@/lib/models/InternshipCampaignRecipient';
-import { CAMPAIGN_KEY, sendCampaignEmail } from '@/lib/internshipCampaignEmail';
+import {
+  CAMPAIGN_KEY,
+  CAMPAIGN_OPTIONS,
+  getCampaignTransporter,
+  isUsingCustomSmtp,
+  sendCampaignEmail,
+} from '@/lib/internshipCampaignEmail';
 
 export const maxDuration = 60;
+
+function resolveCampaignKey(raw?: string | null): string {
+  const key = (raw || '').trim();
+  if (CAMPAIGN_OPTIONS.some((c) => c.key === key)) return key;
+  return CAMPAIGN_KEY;
+}
 
 export async function POST(req: NextRequest) {
   if (!(await verifyAdminRequest(req))) {
@@ -16,16 +28,24 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
       mode: 'test' | 'send-all' | 'retry-failed';
+      campaignKey?: string;
       testEmail?: string;
       approvedPreview?: boolean;
     };
+
+    const campaignKey = resolveCampaignKey(body.campaignKey);
 
     if (body.mode === 'test') {
       const testEmail = (body.testEmail || '').trim().toLowerCase();
       if (!testEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(testEmail)) {
         return NextResponse.json({ success: false, error: 'Valid test email is required.' }, { status: 400 });
       }
-      await sendCampaignEmail({ toEmail: testEmail, responseToken: 'sample-preview-token' });
+      await sendCampaignEmail({
+        toEmail: testEmail,
+        responseToken: 'sample-preview-token',
+        studentName: 'Sangappa',
+        campaignKey,
+      });
       return NextResponse.json({ success: true, mode: 'test', sentTo: testEmail });
     }
 
@@ -41,8 +61,8 @@ export async function POST(req: NextRequest) {
 
     const filter =
       body.mode === 'retry-failed'
-        ? { campaignKey: CAMPAIGN_KEY, emailStatus: 'failed' }
-        : { campaignKey: CAMPAIGN_KEY, emailStatus: 'pending' };
+        ? { campaignKey, emailStatus: 'failed' }
+        : { campaignKey, emailStatus: 'pending' };
 
     // Strict duplicate prevention: never include recipients already marked emailStatus === 'sent'
     const targets = (await InternshipCampaignRecipient.find(filter)
@@ -60,31 +80,39 @@ export async function POST(req: NextRequest) {
 
     let sent = 0;
     let failed = 0;
+    const transporter = getCampaignTransporter();
+    const paceMs = isUsingCustomSmtp() ? 250 : 100;
 
-    for (const recipient of targets) {
-      if (recipient.emailStatus === 'sent') continue;
-      try {
-        await sendCampaignEmail({
-          toEmail: recipient.email,
-          responseToken: recipient.responseToken,
-        });
-        recipient.emailStatus = 'sent';
-        recipient.sentAt = new Date();
-        recipient.lastError = '';
-        if (recipient.status === 'Email Delivery Failed') {
-          recipient.status = 'No Response';
+    try {
+      for (const recipient of targets) {
+        if (recipient.emailStatus === 'sent') continue;
+        try {
+          await sendCampaignEmail({
+            toEmail: recipient.email,
+            responseToken: recipient.responseToken,
+            studentName: recipient.studentName || '',
+            campaignKey,
+            transporter,
+          });
+          recipient.emailStatus = 'sent';
+          recipient.sentAt = new Date();
+          recipient.lastError = '';
+          if (recipient.status === 'Email Delivery Failed') {
+            recipient.status = 'No Response';
+          }
+          await recipient.save();
+          sent++;
+        } catch (sendErr) {
+          recipient.emailStatus = 'failed';
+          recipient.status = 'Email Delivery Failed';
+          recipient.lastError = String(sendErr).slice(0, 300);
+          await recipient.save();
+          failed++;
         }
-        await recipient.save();
-        sent++;
-      } catch (sendErr) {
-        recipient.emailStatus = 'failed';
-        recipient.status = 'Email Delivery Failed';
-        recipient.lastError = String(sendErr).slice(0, 300);
-        await recipient.save();
-        failed++;
+        await new Promise((r) => setTimeout(r, paceMs));
       }
-      // Pace sends at ~10/sec (safely within AWS SES 14/sec quota)
-      await new Promise((r) => setTimeout(r, 100));
+    } finally {
+      transporter.close();
     }
 
     return NextResponse.json({

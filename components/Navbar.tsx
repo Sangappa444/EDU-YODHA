@@ -1,10 +1,17 @@
 'use client';
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { Menu, X, LogIn, LogOut, Package, BookOpen, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+interface StudentSessionUser {
+  id: string;
+  name: string;
+  email: string;
+  picture?: string;
+}
 
 interface NavLink {
   label: string;
@@ -28,6 +35,57 @@ export default function Navbar() {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [studentUser, setStudentUser] = useState<StudentSessionUser | null>(null);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const loadStudentSession = useCallback(() => {
+    fetch("/api/auth/me")
+      .then((res) => res.json())
+      .then((data: { authenticated?: boolean; user?: StudentSessionUser | null }) => {
+        setStudentUser(data.authenticated && data.user ? data.user : null);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth/me")
+      .then((res) => res.json())
+      .then((data: { authenticated?: boolean; user?: StudentSessionUser | null }) => {
+        if (!cancelled) {
+          setStudentUser(data.authenticated && data.user ? data.user : null);
+        }
+      })
+      .catch(() => {});
+
+    const onAuthChanged = () => {
+      loadStudentSession();
+    };
+    window.addEventListener("eduyodha-auth-changed", onAuthChanged);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("eduyodha-auth-changed", onAuthChanged);
+    };
+  }, [loadStudentSession, pathname]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  async function handleStudentLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setStudentUser(null);
+    setUserMenuOpen(false);
+    setMobileOpen(false);
+    window.dispatchEvent(new Event("eduyodha-auth-changed"));
+  }
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 10);
@@ -118,7 +176,71 @@ export default function Navbar() {
             </div>
 
             {/* Desktop CTA */}
-            <div className="hidden lg:flex items-center gap-2">
+            <div className="hidden lg:flex items-center gap-2.5">
+              {studentUser ? (
+                <div className="relative" ref={userMenuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setUserMenuOpen((v) => !v)}
+                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-800 transition-colors"
+                  >
+                    {studentUser.picture ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={studentUser.picture}
+                        alt={studentUser.name}
+                        className="w-6 h-6 rounded-full object-cover"
+                      />
+                    ) : (
+                      <span className="w-6 h-6 rounded-full bg-[#1e40af] text-white text-xs font-bold flex items-center justify-center">
+                        {(studentUser.name || studentUser.email).slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
+                    <span className="max-w-[100px] truncate">
+                      {(studentUser.name || "Student").split(" ")[0]}
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                  </button>
+                  {userMenuOpen && (
+                    <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white border border-slate-200 shadow-lg py-1.5 z-50">
+                      <div className="px-3.5 py-2 border-b border-slate-100">
+                        <p className="text-xs font-semibold text-slate-900 truncate">{studentUser.name}</p>
+                        <p className="text-[11px] text-slate-500 truncate">{studentUser.email}</p>
+                      </div>
+                      <Link
+                        href="/my-orders"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <Package className="w-3.5 h-3.5 text-[#1e40af]" /> My Orders &amp; Notes
+                      </Link>
+                      <Link
+                        href="/notes"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <BookOpen className="w-3.5 h-3.5 text-emerald-600" /> Study Notes
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={handleStudentLogout}
+                        className="w-full flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-red-600 hover:bg-red-50 border-t border-slate-100 mt-1"
+                      >
+                        <LogOut className="w-3.5 h-3.5" /> Sign Out
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <Link
+                  href="/login"
+                  prefetch={false}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold text-[#1e40af] bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors"
+                >
+                  <LogIn className="w-4 h-4" />
+                  Sign In
+                </Link>
+              )}
               <Link
                 href="/internships"
                 prefetch={false}
@@ -212,7 +334,52 @@ export default function Navbar() {
           </nav>
 
           {/* Mobile CTA */}
-          <div className="px-4 py-5 border-t border-slate-100">
+          <div className="px-4 py-5 border-t border-slate-100 space-y-2.5">
+            {studentUser ? (
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
+                <div className="flex items-center gap-2.5">
+                  {studentUser.picture ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={studentUser.picture}
+                      alt={studentUser.name}
+                      className="w-8 h-8 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="w-8 h-8 rounded-full bg-[#1e40af] text-white text-xs font-bold flex items-center justify-center">
+                      {(studentUser.name || studentUser.email).slice(0, 2).toUpperCase()}
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-900 truncate">{studentUser.name}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{studentUser.email}</p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Link
+                    href="/my-orders"
+                    className="flex-1 text-center py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700"
+                  >
+                    My Orders
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleStudentLogout}
+                    className="px-3 py-1.5 rounded-lg bg-red-50 text-xs font-semibold text-red-600"
+                  >
+                    Sign Out
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                prefetch={false}
+                className="flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-lg text-sm font-semibold text-[#1e40af] bg-blue-50 border border-blue-200"
+              >
+                <LogIn className="w-4 h-4" /> Sign In with Google
+              </Link>
+            )}
             <Link
               href="/internships"
               prefetch={false}

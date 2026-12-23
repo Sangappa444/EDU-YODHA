@@ -31,6 +31,11 @@ interface CampaignStats {
   pendingSendCount: number;
 }
 
+interface CampaignOption {
+  key: string;
+  label: string;
+}
+
 interface EmailPreview {
   from: string;
   replyTo: string;
@@ -54,6 +59,8 @@ const DELIVERY_BADGE: Record<string, string> = {
 };
 
 export default function AdminCampaignPanel() {
+  const [campaignKey, setCampaignKey] = useState('vtu-eod-5pm-23dec2026');
+  const [campaigns, setCampaigns] = useState<CampaignOption[]>([]);
   const [recipients, setRecipients] = useState<Recipient[]>([]);
   const [stats, setStats] = useState<CampaignStats | null>(null);
   const [preview, setPreview] = useState<EmailPreview | null>(null);
@@ -63,7 +70,7 @@ export default function AdminCampaignPanel() {
   const [importing, setImporting] = useState(false);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const [showPreview, setShowPreview] = useState(false);
+  const [showPreview, setShowPreview] = useState(true);
   const [testEmail, setTestEmail] = useState('eduyodha1@gmail.com');
   const [sendingTest, setSendingTest] = useState(false);
   const [sendingAll, setSendingAll] = useState(false);
@@ -72,17 +79,21 @@ export default function AdminCampaignPanel() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
 
-  const fetchCampaign = useCallback(async () => {
+  const fetchCampaign = useCallback(async (overrideKey?: string) => {
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/campaign');
+      const targetKey = overrideKey ?? campaignKey;
+      const res = await fetch(`/api/admin/campaign?campaignKey=${encodeURIComponent(targetKey)}`);
       const data = (await res.json()) as {
         success: boolean;
+        campaignKey?: string;
+        campaigns?: CampaignOption[];
         recipients?: Recipient[];
         stats?: CampaignStats;
         preview?: EmailPreview;
       };
       if (data.success) {
+        if (data.campaigns) setCampaigns(data.campaigns);
         setRecipients(data.recipients ?? []);
         setStats(data.stats ?? null);
         setPreview(data.preview ?? null);
@@ -92,7 +103,7 @@ export default function AdminCampaignPanel() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [campaignKey]);
 
   useEffect(() => {
     fetchCampaign();
@@ -106,7 +117,7 @@ export default function AdminCampaignPanel() {
       const res = await fetch('/api/admin/campaign', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rawText: importText }),
+        body: JSON.stringify({ campaignKey, rawText: importText }),
       });
       const data = (await res.json()) as {
         success: boolean;
@@ -168,7 +179,7 @@ export default function AdminCampaignPanel() {
       const res = await fetch('/api/admin/campaign/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'test', testEmail: testEmail.trim() }),
+        body: JSON.stringify({ mode: 'test', campaignKey, testEmail: testEmail.trim() }),
       });
       const data = (await res.json()) as { success: boolean; sentTo?: string; error?: string };
       setBanner(
@@ -208,7 +219,7 @@ export default function AdminCampaignPanel() {
       const res = await fetch('/api/admin/campaign/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode, approvedPreview: true }),
+        body: JSON.stringify({ mode, campaignKey, approvedPreview: true }),
       });
       const data = (await res.json()) as {
         success: boolean;
@@ -271,6 +282,35 @@ export default function AdminCampaignPanel() {
 
   return (
     <div className="space-y-6">
+      {/* Campaign Selector Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3">
+        <div>
+          <p className="text-xs font-bold text-[#0f172a]">Active VTU Internship Email Campaign</p>
+          <p className="text-[11px] text-slate-600">
+            Switch between today&apos;s 5:00 PM portal payment notice and previous campaigns.
+          </p>
+        </div>
+        <select
+          value={campaignKey}
+          onChange={(e) => {
+            const nextKey = e.target.value;
+            setCampaignKey(nextKey);
+            setPreviewApproved(false);
+            void fetchCampaign(nextKey);
+          }}
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
+        >
+          {(campaigns.length > 0
+            ? campaigns
+            : [{ key: 'vtu-eod-5pm-23dec2026', label: 'VTU Portal Payment — 5:00 PM Today (23 Dec 2026)' }]
+          ).map((c) => (
+            <option key={c.key} value={c.key}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
       {banner && (
         <div
           className={`rounded-xl px-4 py-3 text-sm font-medium border ${

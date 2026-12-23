@@ -119,7 +119,7 @@ function ResponseContent() {
         </div>
         <h1 className="text-2xl font-bold text-[#0f172a] mb-2">Decline Response Recorded</h1>
         <p className="text-slate-600 text-sm mb-4">
-          Thank you for letting EDU YODHA LLP know for <strong>{maskedEmail}</strong>. If you change your mind before the 48-hour deadline, you can still complete payment on the official VTU Internship Portal or reach out via WhatsApp.
+          Thank you for letting EDU YODHA LLP know for <strong>{maskedEmail}</strong>. If you change your mind before the deadline, you can still complete payment on the official VTU Internship Portal or reach out via WhatsApp.
         </p>
         <p className="text-xs text-slate-400">Note: This records your preference with EDU YODHA LLP and does not automatically modify VTU portal records.</p>
       </div>

@@ -34,7 +34,11 @@ export function classifyProductSegment(product: {
 }): ProductAudienceSegment {
   const text = `${product.name || ''} ${product.description || ''}`.toLowerCase();
 
-  if (/\b(nursing|rguhs|gnm|anm)\b/.test(text) || /bsc\s*nursing/.test(text)) {
+  if (
+    product.category === 'nursing' ||
+    /\b(nursing|rguhs|gnm|anm)\b/.test(text) ||
+    /bsc\s*nursing/.test(text)
+  ) {
     return 'nursing';
   }
   if (/\b(fda|sda|kpsc|kas|pdo)\b/.test(text)) {

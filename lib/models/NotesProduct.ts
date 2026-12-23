@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { NOTES_CATEGORY_KEYS, NotesCategory } from '@/lib/notesCategories';
 
-export type NotesCategory = 'engineering' | 'kea' | 'others';
+export type { NotesCategory };
 
 export interface INotificationSchedule {
   enabled: boolean;
@@ -22,6 +23,8 @@ export interface INotesProduct extends Document {
   maxUsersPerFolder: number;
   isActive: boolean;
   category: NotesCategory;
+  scheme?: string;
+  semester?: string;
   notificationSchedule?: INotificationSchedule;
   createdAt: Date;
 }
@@ -48,7 +51,9 @@ const NotesProductSchema = new Schema<INotesProduct>({
   backupFolderIds: { type: [String], default: [] },
   maxUsersPerFolder: { type: Number, default: 450, min: 10, max: 550 },
   isActive: { type: Boolean, default: true },
-  category: { type: String, enum: ['engineering', 'kea', 'others'], default: 'others' },
+  category: { type: String, enum: [...NOTES_CATEGORY_KEYS], default: 'others' },
+  scheme: { type: String, default: '', trim: true },
+  semester: { type: String, default: '', trim: true },
   notificationSchedule: { type: NotificationScheduleSchema, default: () => ({}) },
   createdAt: { type: Date, default: Date.now },
 });

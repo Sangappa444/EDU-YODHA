@@ -10,7 +10,7 @@ import NotesProduct from '@/lib/models/NotesProduct';
 export async function GET() {
   await connectDB();
   const products = await NotesProduct.find({ isActive: true })
-    .select('name description price category imageUrl features createdAt')
+    .select('name description price category scheme semester imageUrl features createdAt')
     .sort({ createdAt: -1 })
     .lean();
 

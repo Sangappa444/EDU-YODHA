@@ -9,12 +9,19 @@ import InternshipCampaignRecipient, {
 } from '@/lib/models/InternshipCampaignRecipient';
 import {
   CAMPAIGN_KEY,
-  CAMPAIGN_SUBJECT,
+  CAMPAIGN_OPTIONS,
   WHATSAPP_GROUP_URL,
   buildCampaignEmailContent,
   getCampaignReplyToEmail,
   getCampaignSenderEmail,
+  getCampaignSubject,
 } from '@/lib/internshipCampaignEmail';
+
+function resolveCampaignKey(raw?: string | null): string {
+  const key = (raw || '').trim();
+  if (CAMPAIGN_OPTIONS.some((c) => c.key === key)) return key;
+  return CAMPAIGN_KEY;
+}
 
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) && !email.includes('*');
@@ -91,7 +98,9 @@ export async function GET(req: NextRequest) {
 
   await connectDB();
 
-  const recipients = (await InternshipCampaignRecipient.find({ campaignKey: CAMPAIGN_KEY })
+  const campaignKey = resolveCampaignKey(req.nextUrl.searchParams.get('campaignKey'));
+
+  const recipients = (await InternshipCampaignRecipient.find({ campaignKey })
     .sort({ createdAt: 1, email: 1 })
     .lean()) as unknown as IInternshipCampaignRecipient[];
 
@@ -106,17 +115,22 @@ export async function GET(req: NextRequest) {
     pendingSendCount: recipients.filter((r) => r.emailStatus !== 'sent').length,
   };
 
-  const samplePreview = buildCampaignEmailContent({ responseToken: 'sample-preview-token' });
+  const samplePreview = buildCampaignEmailContent({
+    responseToken: 'sample-preview-token',
+    studentName: 'Student',
+    campaignKey,
+  });
 
   return NextResponse.json({
     success: true,
-    campaignKey: CAMPAIGN_KEY,
+    campaignKey,
+    campaigns: CAMPAIGN_OPTIONS,
     recipients,
     stats,
     preview: {
       from: `EDU YODHA LLP <${getCampaignSenderEmail()}>`,
       replyTo: getCampaignReplyToEmail(),
-      subject: CAMPAIGN_SUBJECT,
+      subject: getCampaignSubject(campaignKey),
       whatsappUrl: WHATSAPP_GROUP_URL,
       html: samplePreview.html,
     },
@@ -130,9 +144,12 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = (await req.json()) as {
+      campaignKey?: string;
       rawText?: string;
       recipients?: ParsedStudent[];
     };
+
+    const campaignKey = resolveCampaignKey(body.campaignKey);
 
     const { valid, invalid } = parseInputRecipients(body.rawText, body.recipients);
     if (valid.length === 0) {
@@ -145,7 +162,7 @@ export async function POST(req: NextRequest) {
     await connectDB();
 
     const existingDocs = (await InternshipCampaignRecipient.find({
-      campaignKey: CAMPAIGN_KEY,
+      campaignKey,
       email: { $in: valid.map((v) => v.email) },
     })
       .select('email')
@@ -155,7 +172,7 @@ export async function POST(req: NextRequest) {
     const toInsert = valid
       .filter((v) => !existingSet.has(v.email))
       .map((v) => ({
-        campaignKey: CAMPAIGN_KEY,
+        campaignKey,
         email: v.email,
         studentName: v.studentName || '',
         usn: v.usn || '',

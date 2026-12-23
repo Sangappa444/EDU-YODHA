@@ -3,12 +3,20 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   BookOpen, Plus, Edit2, Trash2, RefreshCw, CheckCircle2,
-  XCircle, AlertCircle, Eye, ExternalLink, Search, Download, Copy, Check, Mail, Send
+  XCircle, AlertCircle, Eye, ExternalLink, Search, Download, Copy, Check, Mail, Send, Gift
 } from 'lucide-react';
 
-// ─── Types ───────────────────────────────────────────────────────────────────
+import {
+  ENGINEERING_ALL_SEMESTERS,
+  ENGINEERING_ODD_SEMESTERS,
+  ENGINEERING_SCHEMES,
+  NOTES_CATEGORIES,
+  NotesCategory,
+  formatSemesterLabel,
+  getNotesCategoryMeta,
+} from '@/lib/notesCategories';
 
-type NotesCategory = 'engineering' | 'kea' | 'others';
+// ─── Types ───────────────────────────────────────────────────────────────────
 
 interface Product {
   _id: string;
@@ -23,6 +31,8 @@ interface Product {
   grantedCount?: number;
   isActive: boolean;
   category: NotesCategory;
+  scheme?: string;
+  semester?: string;
 }
 
 interface ProductScheduleInfo {
@@ -119,6 +129,44 @@ interface Order {
   createdAt: string;
 }
 
+interface AdminReferrerRow {
+  _id: string;
+  name: string;
+  email: string;
+  referralCode?: string;
+  walletBalance: number;
+  totalReferralEarned: number;
+  totalWalletUsed: number;
+  referralCount: number;
+  referralBlocked?: boolean;
+}
+
+interface AdminReferralOrderRow {
+  orderId: string;
+  buyerName: string;
+  buyerEmail: string;
+  productName: string;
+  originalPrice: number;
+  walletAmountUsed: number;
+  cashAmountPaid: number;
+  referralRewardAmount: number;
+  referralCode: string;
+  referrerName: string;
+  referrerEmail: string;
+  createdAt: string;
+}
+
+interface AdminReferralDashboard {
+  summary: {
+    totalWalletBalance: number;
+    totalEarned: number;
+    totalUsed: number;
+    totalReferrals: number;
+  };
+  referrers: AdminReferrerRow[];
+  referralOrders: AdminReferralOrderRow[];
+}
+
 // ─── Status Badge ─────────────────────────────────────────────────────────────
 
 function StatusBadge({ status }: { status: string }) {
@@ -139,10 +187,11 @@ function StatusBadge({ status }: { status: string }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function AdminNotesPanel() {
-  const [tab, setTab] = useState<'products' | 'orders' | 'notifications'>('products');
+  const [tab, setTab] = useState<'products' | 'orders' | 'notifications' | 'referrals'>('products');
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [notifData, setNotifData] = useState<NotificationDashboardData | null>(null);
+  const [referralAdminData, setReferralAdminData] = useState<AdminReferralDashboard | null>(null);
   const [notifLogView, setNotifLogView] = useState<'launch' | 'reminders'>('reminders');
   const [testEmailInput, setTestEmailInput] = useState('sangappaa92@gmail.com');
   const [showEmailPreview, setShowEmailPreview] = useState(true);
@@ -167,6 +216,8 @@ export default function AdminNotesPanel() {
     maxUsersPerFolder: '450',
     isActive: true,
     category: 'others' as NotesCategory,
+    scheme: '',
+    semester: '',
   });
   const [productFormError, setProductFormError] = useState('');
 
@@ -203,11 +254,41 @@ export default function AdminNotesPanel() {
     }
   }, [previewProductId]);
 
+  const fetchReferrals = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/referrals');
+      const d = (await res.json()) as { success?: boolean } & AdminReferralDashboard;
+      if (d.success) {
+        setReferralAdminData({
+          summary: d.summary,
+          referrers: d.referrers ?? [],
+          referralOrders: d.referralOrders ?? [],
+        });
+      }
+    } catch {
+      // non-fatal
+    }
+  }, []);
+
   const refresh = useCallback(async () => {
     setLoading(true);
-    await Promise.all([fetchProducts(), fetchOrders(), fetchNotifications()]);
+    await Promise.all([fetchProducts(), fetchOrders(), fetchNotifications(), fetchReferrals()]);
     setLoading(false);
-  }, [fetchProducts, fetchOrders, fetchNotifications]);
+  }, [fetchProducts, fetchOrders, fetchNotifications, fetchReferrals]);
+
+  async function toggleReferralBlock(userId: string, block: boolean) {
+    setActionLoading(userId + 'refblock');
+    try {
+      await fetch('/api/admin/referrals', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, referralBlocked: block }),
+      });
+      await fetchReferrals();
+    } finally {
+      setActionLoading('');
+    }
+  }
 
   async function triggerNotificationAction(
     mode: 'test' | 'trigger' | 'resend' | 'retry',
@@ -335,7 +416,7 @@ export default function AdminNotesPanel() {
     });
     setShowForm(false);
     setEditingProduct(null);
-    setProductForm({ name: '', description: '', price: '', imageUrl: '', features: '', googleDriveFolderId: '', backupFolderIds: '', maxUsersPerFolder: '450', isActive: true, category: 'others' });
+    setProductForm({ name: '', description: '', price: '', imageUrl: '', features: '', googleDriveFolderId: '', backupFolderIds: '', maxUsersPerFolder: '450', isActive: true, category: 'others', scheme: '', semester: '' });
     await Promise.all([fetchProducts(), fetchNotifications()]);
   }
 
@@ -447,6 +528,12 @@ export default function AdminNotesPanel() {
             >
               <Mail className="w-4 h-4" /> Email Notifications
             </button>
+            <button
+              onClick={() => setTab('referrals')}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${tab === 'referrals' ? 'bg-[#1e40af] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+            >
+              <Gift className="w-4 h-4" /> Referrals &amp; Wallets ({referralAdminData?.summary.totalReferrals ?? 0})
+            </button>
           </div>
 
           <div className="flex items-center gap-2">
@@ -468,7 +555,7 @@ export default function AdminNotesPanel() {
             )}
             {tab === 'products' && (
               <button
-                onClick={() => { setShowForm(true); setEditingProduct(null); setProductForm({ name: '', description: '', price: '', imageUrl: '', features: '', googleDriveFolderId: '', backupFolderIds: '', maxUsersPerFolder: '450', isActive: true, category: 'others' }); }}
+                onClick={() => { setShowForm(true); setEditingProduct(null); setProductForm({ name: '', description: '', price: '', imageUrl: '', features: '', googleDriveFolderId: '', backupFolderIds: '', maxUsersPerFolder: '450', isActive: true, category: 'others', scheme: '', semester: '' }); }}
                 className="flex items-center gap-2 bg-[#1e40af] text-white px-4 py-2 rounded-lg text-sm font-semibold"
               >
                 <Plus className="w-4 h-4" /> Add Product
@@ -510,13 +597,21 @@ export default function AdminNotesPanel() {
                     <tr key={p._id} className="hover:bg-slate-50">
                       <td className="px-5 py-4 font-semibold text-[#0f172a]">{p.name}</td>
                       <td className="px-5 py-4">
-                        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full capitalize ${
-                          p.category === 'engineering' ? 'bg-blue-100 text-blue-700' :
-                          p.category === 'kea' ? 'bg-purple-100 text-purple-700' :
-                          'bg-slate-100 text-slate-600'
-                        }`}>
-                          {p.category === 'engineering' ? '🎓 Engineering' : p.category === 'kea' ? '📋 KEA Exams' : '📁 Others'}
-                        </span>
+                        {(() => {
+                          const cat = getNotesCategoryMeta(p.category);
+                          return (
+                            <div className="flex flex-col items-start gap-1">
+                              <span className={`inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-full border ${cat.badgeClass}`}>
+                                {cat.adminLabel}
+                              </span>
+                              {p.category === 'engineering' && (p.scheme || p.semester) && (
+                                <span className="text-[11px] font-medium text-slate-500">
+                                  {p.scheme ? `${p.scheme} Scheme` : ''}{p.scheme && p.semester ? ' · ' : ''}{p.semester ? formatSemesterLabel(p.semester) : ''}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="px-5 py-4 text-slate-700">₹{p.price}</td>
                       <td className="px-5 py-4 font-mono text-xs text-slate-500">
@@ -560,6 +655,8 @@ export default function AdminNotesPanel() {
                                 maxUsersPerFolder: String(p.maxUsersPerFolder || 450),
                                 isActive: p.isActive,
                                 category: p.category ?? 'others',
+                                scheme: p.scheme ?? '',
+                                semester: p.semester ?? '',
                               });
                               setShowForm(true);
                             }}
@@ -989,6 +1086,130 @@ export default function AdminNotesPanel() {
               </div>
             </div>
           </div>
+        ) : tab === 'referrals' ? (
+          /* ─── Referrals & Wallets Tab ─── */
+          <div className="p-6 space-y-6">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                <p className="text-xs text-emerald-700">Total 12% Credits Earned</p>
+                <p className="text-2xl font-bold text-emerald-900 mt-1">₹{referralAdminData?.summary.totalEarned ?? 0}</p>
+              </div>
+              <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
+                <p className="text-xs text-blue-700">Credits Used on Purchases</p>
+                <p className="text-2xl font-bold text-blue-900 mt-1">₹{referralAdminData?.summary.totalUsed ?? 0}</p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs text-slate-600">Unspent Wallet Balance</p>
+                <p className="text-2xl font-bold text-[#0f172a] mt-1">₹{referralAdminData?.summary.totalWalletBalance ?? 0}</p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs text-slate-600">Paid Referral Orders</p>
+                <p className="text-2xl font-bold text-[#0f172a] mt-1">{referralAdminData?.summary.totalReferrals ?? 0}</p>
+              </div>
+            </div>
+
+            {/* Referrers Leaderboard */}
+            <div className="border border-slate-200 rounded-xl overflow-hidden">
+              <div className="bg-slate-50 px-5 py-3 border-b border-slate-200">
+                <h4 className="text-sm font-bold text-[#0f172a]">Student Referrers &amp; Wallet Balances</h4>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
+                    <tr>
+                      <th className="text-left px-4 py-2.5">Student</th>
+                      <th className="text-left px-4 py-2.5">Code</th>
+                      <th className="text-left px-4 py-2.5">Referrals</th>
+                      <th className="text-left px-4 py-2.5">Earned</th>
+                      <th className="text-left px-4 py-2.5">Used</th>
+                      <th className="text-left px-4 py-2.5">Available</th>
+                      <th className="text-left px-4 py-2.5">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(referralAdminData?.referrers ?? []).length === 0 ? (
+                      <tr><td colSpan={7} className="text-center py-8 text-slate-400">No referral activity yet.</td></tr>
+                    ) : (
+                      (referralAdminData?.referrers ?? []).map((r) => (
+                        <tr key={r._id} className="hover:bg-slate-50">
+                          <td className="px-4 py-2.5">
+                            <p className="font-semibold text-[#0f172a]">{r.name}</p>
+                            <p className="text-slate-400">{r.email}</p>
+                          </td>
+                          <td className="px-4 py-2.5 font-mono font-semibold text-[#1e40af]">{r.referralCode || '—'}</td>
+                          <td className="px-4 py-2.5 font-semibold text-slate-700">{r.referralCount}</td>
+                          <td className="px-4 py-2.5 font-semibold text-emerald-700">₹{r.totalReferralEarned}</td>
+                          <td className="px-4 py-2.5 text-slate-600">₹{r.totalWalletUsed}</td>
+                          <td className="px-4 py-2.5 font-bold text-[#0f172a]">₹{r.walletBalance}</td>
+                          <td className="px-4 py-2.5">
+                            <button
+                              type="button"
+                              disabled={actionLoading === r._id + 'refblock'}
+                              onClick={() => void toggleReferralBlock(r._id, !r.referralBlocked)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                                r.referralBlocked
+                                  ? 'bg-red-50 border-red-200 text-red-700 hover:bg-red-100'
+                                  : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-amber-50 hover:text-amber-800'
+                              }`}
+                            >
+                              {r.referralBlocked ? 'Blocked (Unblock)' : 'Active (Block)'}
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Referred Orders Log */}
+            <div className="border border-slate-200 rounded-xl overflow-hidden">
+              <div className="bg-slate-50 px-5 py-3 border-b border-slate-200">
+                <h4 className="text-sm font-bold text-[#0f172a]">Paid Referral Orders</h4>
+              </div>
+              <div className="overflow-x-auto max-h-96 overflow-y-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase sticky top-0">
+                    <tr>
+                      <th className="text-left px-4 py-2.5">Buyer</th>
+                      <th className="text-left px-4 py-2.5">Referrer</th>
+                      <th className="text-left px-4 py-2.5">Code</th>
+                      <th className="text-left px-4 py-2.5">Product</th>
+                      <th className="text-left px-4 py-2.5">Cash Paid</th>
+                      <th className="text-left px-4 py-2.5">12% Reward</th>
+                      <th className="text-left px-4 py-2.5">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(referralAdminData?.referralOrders ?? []).length === 0 ? (
+                      <tr><td colSpan={7} className="text-center py-8 text-slate-400">No paid referral orders yet.</td></tr>
+                    ) : (
+                      (referralAdminData?.referralOrders ?? []).map((o) => (
+                        <tr key={o.orderId} className="hover:bg-slate-50">
+                          <td className="px-4 py-2.5">
+                            <p className="font-medium text-[#0f172a]">{o.buyerName}</p>
+                            <p className="text-slate-400">{o.buyerEmail}</p>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <p className="font-medium text-[#0f172a]">{o.referrerName}</p>
+                            <p className="text-slate-400">{o.referrerEmail}</p>
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-[#1e40af]">{o.referralCode}</td>
+                          <td className="px-4 py-2.5 text-slate-700">{o.productName}</td>
+                          <td className="px-4 py-2.5 text-slate-700">₹{o.cashAmountPaid}</td>
+                          <td className="px-4 py-2.5 font-bold text-emerald-700">+₹{o.referralRewardAmount}</td>
+                          <td className="px-4 py-2.5 text-slate-400 whitespace-nowrap">
+                            {new Date(o.createdAt).toLocaleDateString('en-IN')}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         ) : (
           /* ─── Orders Table ─── */
           <div className="overflow-x-auto">
@@ -1121,14 +1342,61 @@ export default function AdminNotesPanel() {
                 <label className="block text-sm font-medium text-slate-700 mb-1">Category</label>
                 <select
                   value={productForm.category}
-                  onChange={e => setProductForm(prev => ({ ...prev, category: e.target.value as NotesCategory }))}
+                  onChange={e => {
+                    const nextCat = e.target.value as NotesCategory;
+                    setProductForm(prev => ({
+                      ...prev,
+                      category: nextCat,
+                      scheme: nextCat === 'engineering' ? prev.scheme : '',
+                      semester: nextCat === 'engineering' ? prev.semester : '',
+                    }));
+                  }}
                   className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30"
                 >
-                  <option value="engineering">🎓 Engineering EDU YODHA Notes</option>
-                  <option value="kea">📋 KEA Exams</option>
-                  <option value="others">📁 Others</option>
+                  {NOTES_CATEGORIES.map((cat) => (
+                    <option key={cat.key} value={cat.key}>
+                      {cat.adminLabel}
+                    </option>
+                  ))}
                 </select>
               </div>
+              {productForm.category === 'engineering' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Engineering Scheme</label>
+                    <select
+                      value={productForm.scheme}
+                      onChange={e => setProductForm(prev => ({ ...prev, scheme: e.target.value }))}
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30"
+                    >
+                      <option value="">All / Not Specified</option>
+                      {ENGINEERING_SCHEMES.map((s) => (
+                        <option key={s} value={s}>{s} Scheme</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Semester</label>
+                    <select
+                      value={productForm.semester}
+                      onChange={e => setProductForm(prev => ({ ...prev, semester: e.target.value }))}
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30"
+                    >
+                      <option value="">All / Not Specified</option>
+                      <optgroup label="Odd Semesters (Primary)">
+                        {ENGINEERING_ODD_SEMESTERS.map((sem) => (
+                          <option key={sem} value={sem}>{formatSemesterLabel(sem)}</option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Even Semesters">
+                        {ENGINEERING_ALL_SEMESTERS.filter((s) => !ENGINEERING_ODD_SEMESTERS.includes(s as '1' | '3' | '5' | '7')).map((sem) => (
+                          <option key={sem} value={sem}>{formatSemesterLabel(sem)}</option>
+                        ))}
+                      </optgroup>
+                    </select>
+                  </div>
+                </div>
+              )}
               <label className="flex items-center gap-3 cursor-pointer">
                 <input
                   type="checkbox"

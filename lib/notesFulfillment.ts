@@ -12,6 +12,7 @@ import {
 import { isUnfixableGoogleEmail } from '@/lib/emailValidation';
 import { sendNotesAccessEmail } from '@/lib/email';
 import { sendSMSDelivery } from '@/lib/sms';
+import { settleOrderWalletAndReferral } from '@/lib/referrals';
 
 const DEFAULT_MAX_USERS_PER_FOLDER = 450;
 
@@ -146,6 +147,7 @@ export async function fulfillNotesOrder(
 
   // Already granted — return exact folder URL
   if (order.paymentStatus === 'paid' && order.accessStatus === 'granted') {
+    await settleOrderWalletAndReferral(order);
     const effectiveFolderId = order.driveFolderId || product.googleDriveFolderId;
     if (!order.driveFolderId && effectiveFolderId) {
       order.driveFolderId = effectiveFolderId;
@@ -166,6 +168,8 @@ export async function fulfillNotesOrder(
       error: 'Order payment is not confirmed.',
     };
   }
+
+  await settleOrderWalletAndReferral(order);
 
   if (isUnfixableGoogleEmail(order.googleEmail)) {
     const errText = `Invalid or non-Google Drive email (${order.googleEmail}). Student must update to a valid @gmail.com email.`;
