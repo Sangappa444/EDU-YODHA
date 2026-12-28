@@ -7,7 +7,6 @@ import {
   Clock, XCircle, Eye, ChevronDown, Search, BarChart3, BookOpen, FileText
 } from 'lucide-react';
 import AdminNotesPanel from '@/components/AdminNotesPanel';
-import AdminOfferLetterPanel from '@/components/AdminOfferLetterPanel';
 import AdminVtuAcceptedPanel from '@/components/AdminVtuAcceptedPanel';
 
 interface Application {
@@ -48,7 +47,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const [tab, setTab] = useState<'applications' | 'enquiries' | 'notes' | 'offers' | 'vtuOffers'>('applications');
+  const [tab, setTab] = useState<'applications' | 'enquiries' | 'notes' | 'offers'>('applications');
   const [applications, setApplications] = useState<Application[]>([]);
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -190,13 +189,7 @@ export default function AdminDashboard() {
                 onClick={() => setTab('offers')}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${tab === 'offers' ? 'bg-[#1e40af] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
               >
-                <span className="flex items-center gap-2"><FileText className="w-4 h-4" />Offer Letters</span>
-              </button>
-              <button
-                onClick={() => setTab('vtuOffers')}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${tab === 'vtuOffers' ? 'bg-[#1e40af] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
-              >
-                <span className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4" />VTU Offers (31)</span>
+                <span className="flex items-center gap-2"><FileText className="w-4 h-4" />Offer Letters (31)</span>
               </button>
             </div>
             <div className="relative">
@@ -220,10 +213,6 @@ export default function AdminDashboard() {
               <AdminNotesPanel />
             </div>
           ) : tab === 'offers' ? (
-            <div className="p-6">
-              <AdminOfferLetterPanel />
-            </div>
-          ) : tab === 'vtuOffers' ? (
             <div className="p-6">
               <AdminVtuAcceptedPanel />
             </div>
