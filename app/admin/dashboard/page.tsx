@@ -4,10 +4,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Users, MessageSquare, LogOut, RefreshCw, CheckCircle2,
-  Clock, XCircle, Eye, ChevronDown, Search, BarChart3, BookOpen, Mail, FileText
+  Clock, XCircle, Eye, ChevronDown, Search, BarChart3, BookOpen, FileText
 } from 'lucide-react';
 import AdminNotesPanel from '@/components/AdminNotesPanel';
-import AdminCampaignPanel from '@/components/AdminCampaignPanel';
 import AdminOfferLetterPanel from '@/components/AdminOfferLetterPanel';
 import AdminVtuAcceptedPanel from '@/components/AdminVtuAcceptedPanel';
 
@@ -49,7 +48,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const [tab, setTab] = useState<'applications' | 'enquiries' | 'notes' | 'campaign' | 'offers' | 'vtuOffers'>('applications');
+  const [tab, setTab] = useState<'applications' | 'enquiries' | 'notes' | 'offers' | 'vtuOffers'>('applications');
   const [applications, setApplications] = useState<Application[]>([]);
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -188,12 +187,6 @@ export default function AdminDashboard() {
                 <span className="flex items-center gap-2"><BookOpen className="w-4 h-4" />Notes & Access</span>
               </button>
               <button
-                onClick={() => setTab('campaign')}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${tab === 'campaign' ? 'bg-[#1e40af] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
-              >
-                <span className="flex items-center gap-2"><Mail className="w-4 h-4" />VTU Campaign</span>
-              </button>
-              <button
                 onClick={() => setTab('offers')}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${tab === 'offers' ? 'bg-[#1e40af] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
               >
@@ -225,10 +218,6 @@ export default function AdminDashboard() {
           ) : tab === 'notes' ? (
             <div className="p-6">
               <AdminNotesPanel />
-            </div>
-          ) : tab === 'campaign' ? (
-            <div className="p-6">
-              <AdminCampaignPanel />
             </div>
           ) : tab === 'offers' ? (
             <div className="p-6">
