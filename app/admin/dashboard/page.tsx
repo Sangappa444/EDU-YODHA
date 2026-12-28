@@ -9,6 +9,7 @@ import {
 import AdminNotesPanel from '@/components/AdminNotesPanel';
 import AdminCampaignPanel from '@/components/AdminCampaignPanel';
 import AdminOfferLetterPanel from '@/components/AdminOfferLetterPanel';
+import AdminVtuAcceptedPanel from '@/components/AdminVtuAcceptedPanel';
 
 interface Application {
   _id: string;
@@ -48,7 +49,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const [tab, setTab] = useState<'applications' | 'enquiries' | 'notes' | 'campaign' | 'offers'>('applications');
+  const [tab, setTab] = useState<'applications' | 'enquiries' | 'notes' | 'campaign' | 'offers' | 'vtuOffers'>('applications');
   const [applications, setApplications] = useState<Application[]>([]);
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -198,6 +199,12 @@ export default function AdminDashboard() {
               >
                 <span className="flex items-center gap-2"><FileText className="w-4 h-4" />Offer Letters</span>
               </button>
+              <button
+                onClick={() => setTab('vtuOffers')}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${tab === 'vtuOffers' ? 'bg-[#1e40af] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+              >
+                <span className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4" />VTU Offers (31)</span>
+              </button>
             </div>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -226,6 +233,10 @@ export default function AdminDashboard() {
           ) : tab === 'offers' ? (
             <div className="p-6">
               <AdminOfferLetterPanel />
+            </div>
+          ) : tab === 'vtuOffers' ? (
+            <div className="p-6">
+              <AdminVtuAcceptedPanel />
             </div>
           ) : tab === 'applications' ? (
             <div className="overflow-x-auto">
