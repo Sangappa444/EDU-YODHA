@@ -17,6 +17,14 @@ interface StudentRecipientInput {
   email: string;
   domain?: string;
   usn?: string;
+  college?: string;
+}
+
+function isSambhramStudent(r: StudentRecipientInput): boolean {
+  const text = `${r.college || ''} ${r.email || ''} ${r.studentName || ''} ${r.usn || ''}`.toLowerCase();
+  if (text.includes('sambhram')) return true;
+  if (/^1st\d{2}[a-z]{2}\d{3}$/i.test((r.usn || '').trim())) return true;
+  return false;
 }
 
 export async function GET(req: NextRequest) {
@@ -106,11 +114,31 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.mode === 'send-all') {
-      const list = (body.recipients ?? []).filter(
+      const validList = (body.recipients ?? []).filter(
         (r) => r.email && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(r.email.trim())
       );
-      if (list.length === 0) {
+      if (validList.length === 0) {
         return NextResponse.json({ success: false, error: 'No valid student emails provided.' }, { status: 400 });
+      }
+
+      const skippedSambhram: string[] = [];
+      const list = validList.filter((r) => {
+        if (isSambhramStudent(r)) {
+          skippedSambhram.push(`${r.studentName || r.email}${r.usn ? ` (${r.usn})` : ''}`);
+          return false;
+        }
+        return true;
+      });
+
+      if (list.length === 0) {
+        return NextResponse.json({
+          success: true,
+          attempted: 0,
+          sent: 0,
+          failed: 0,
+          skippedSambhram,
+          errors: [],
+        });
       }
 
       await connectDB();
@@ -164,7 +192,14 @@ export async function POST(req: NextRequest) {
         tx.close();
       }
 
-      return NextResponse.json({ success: true, attempted: list.length, sent, failed, errors });
+      return NextResponse.json({
+        success: true,
+        attempted: list.length,
+        sent,
+        failed,
+        skippedSambhram,
+        errors,
+      });
     }
 
     return NextResponse.json({ success: false, error: 'Invalid mode.' }, { status: 400 });

@@ -8,6 +8,14 @@ interface ParsedRecipient {
   email: string;
   domain?: string;
   usn?: string;
+  college?: string;
+}
+
+function isSambhramClient(r: ParsedRecipient): boolean {
+  const text = `${r.college || ''} ${r.email || ''} ${r.studentName || ''} ${r.usn || ''}`.toLowerCase();
+  if (text.includes('sambhram')) return true;
+  if (/^1st\d{2}[a-z]{2}\d{3}$/i.test((r.usn || '').trim())) return true;
+  return false;
 }
 
 interface OfferLetterLogItem {
@@ -45,8 +53,9 @@ function parseRecipients(raw: string): ParsedRecipient[] {
     const studentName = nonEmailParts[0] || '';
     const domain = nonEmailParts[1] || '';
     const usn = nonEmailParts[2] || '';
+    const college = nonEmailParts[3] || '';
 
-    out.push({ studentName, email, domain, usn });
+    out.push({ studentName, email, domain, usn, college });
   }
   return out;
 }
@@ -82,6 +91,8 @@ export default function AdminOfferLetterPanel() {
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const parsed = parseRecipients(rawRecipients);
+  const blockedSambhram = parsed.filter(isSambhramClient);
+  const eligibleRecipients = parsed.filter((r) => !isSambhramClient(r));
 
   const fetchLogs = useCallback(async () => {
     try {
@@ -233,11 +244,21 @@ export default function AdminOfferLetterPanel() {
       setBanner({ type: 'err', text: 'Please review the preview and tick the approval checkbox first.' });
       return;
     }
-    if (parsed.length === 0) {
-      setBanner({ type: 'err', text: 'Paste at least one accepted student (Name, Email).' });
+    if (eligibleRecipients.length === 0) {
+      setBanner({
+        type: 'err',
+        text:
+          blockedSambhram.length > 0
+            ? 'All pasted students belong to Sambhram College and were excluded.'
+            : 'Paste at least one accepted student (Name, Email).',
+      });
       return;
     }
-    if (!confirm(`Send official Internship Offer Letters to ${parsed.length} accepted student(s)?`)) {
+    const skipConfirmNote =
+      blockedSambhram.length > 0
+        ? ` (${blockedSambhram.length} Sambhram College student(s) will be skipped.)`
+        : '';
+    if (!confirm(`Send official Internship Offer Letters to ${eligibleRecipients.length} non-Sambhram student(s)?${skipConfirmNote}`)) {
       return;
     }
 
@@ -257,11 +278,16 @@ export default function AdminOfferLetterPanel() {
         success?: boolean;
         sent?: number;
         failed?: number;
+        skippedSambhram?: string[];
         error?: string;
       };
+      const skipNote =
+        d.skippedSambhram && d.skippedSambhram.length > 0
+          ? ` Skipped ${d.skippedSambhram.length} Sambhram College student(s).`
+          : '';
       setBanner(
         d.success
-          ? { type: 'ok', text: `Offer Letters sent: ${d.sent ?? 0} succeeded, ${d.failed ?? 0} failed.` }
+          ? { type: 'ok', text: `Offer Letters sent: ${d.sent ?? 0} succeeded, ${d.failed ?? 0} failed.${skipNote}` }
           : { type: 'err', text: d.error || 'Failed to send offer letters.' }
       );
       if (d.success) {
@@ -420,12 +446,24 @@ export default function AdminOfferLetterPanel() {
         </div>
 
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3">
-          <h4 className="text-sm font-bold text-[#0f172a]">2. Send New Offer Letters ({parsed.length} ready)</h4>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <h4 className="text-sm font-bold text-[#0f172a]">
+              2. Send New Offer Letters ({eligibleRecipients.length} ready)
+            </h4>
+            {blockedSambhram.length > 0 && (
+              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                Skipping {blockedSambhram.length} Sambhram
+              </span>
+            )}
+          </div>
+          <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+            Safeguard active: <strong>Sambhram College</strong> students (matching &ldquo;sambhram&rdquo; or USN prefix <span className="font-mono">1ST</span>) are automatically skipped.
+          </p>
           <textarea
             rows={5}
             value={rawRecipients}
             onChange={(e) => setRawRecipients(e.target.value)}
-            placeholder={'Paste one per line:\nName, email@gmail.com, Domain (optional), USN (optional)\n\nExample:\nLikitha S, likithalucky2704@gmail.com, Full Stack Web Development, 1SJ24CS409'}
+            placeholder={'Paste one per line:\nName, email@gmail.com, Domain (optional), USN (optional), College (optional)\n\nExample:\nLikitha S, likithalucky2704@gmail.com, Full Stack Web Development, 1SJ24CS409'}
             className="w-full rounded-lg border border-slate-300 bg-white p-3 text-xs text-slate-800 font-mono"
           />
 
@@ -467,12 +505,12 @@ export default function AdminOfferLetterPanel() {
             </button>
             <button
               type="button"
-              disabled={sendingAll || !approved || parsed.length === 0}
+              disabled={sendingAll || !approved || eligibleRecipients.length === 0}
               onClick={() => void handleSendAll()}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-bold"
             >
               <Send className="w-3.5 h-3.5" />
-              {sendingAll ? 'Sending Offer Letters…' : `Send Offer Letters (${parsed.length})`}
+              {sendingAll ? 'Sending Offer Letters…' : `Send Offer Letters (${eligibleRecipients.length})`}
             </button>
           </div>
         </div>
