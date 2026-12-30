@@ -95,7 +95,7 @@ export default function AdminVtuAcceptedPanel() {
     const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'edu-yodha-vtu-31-accepted-offers.csv';
+    a.download = `edu-yodha-vtu-${offers.length}-accepted-offers.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
