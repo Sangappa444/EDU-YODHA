@@ -47,7 +47,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const [tab, setTab] = useState<'applications' | 'enquiries' | 'notes' | 'offers'>('applications');
+  const [tab, setTab] = useState<'applications' | 'enquiries' | 'notes' | 'offers' | 'sambhram'>('applications');
   const [applications, setApplications] = useState<Application[]>([]);
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -191,6 +191,12 @@ export default function AdminDashboard() {
               >
                 <span className="flex items-center gap-2"><FileText className="w-4 h-4" />Offer Letters (91)</span>
               </button>
+              <button
+                onClick={() => setTab('sambhram')}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${tab === 'sambhram' ? 'bg-amber-600 text-white' : 'text-amber-700 bg-amber-50 hover:bg-amber-100'}`}
+              >
+                <span className="flex items-center gap-2"><Users className="w-4 h-4" />Sambhram (17)</span>
+              </button>
             </div>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -214,7 +220,11 @@ export default function AdminDashboard() {
             </div>
           ) : tab === 'offers' ? (
             <div className="p-6">
-              <AdminVtuAcceptedPanel />
+              <AdminVtuAcceptedPanel key="all-offers" />
+            </div>
+          ) : tab === 'sambhram' ? (
+            <div className="p-6">
+              <AdminVtuAcceptedPanel key="sambhram-offers" onlySambhram />
             </div>
           ) : tab === 'applications' ? (
             <div className="overflow-x-auto">

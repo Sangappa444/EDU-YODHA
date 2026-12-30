@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import {
   FileText, Download, Eye, Mail, Search, RefreshCw,
   CheckCircle2, X, ShieldCheck, FileSpreadsheet
@@ -23,7 +23,18 @@ interface VtuOfferRecord {
   pdf_size_kb: number;
 }
 
-export default function AdminVtuAcceptedPanel() {
+interface AdminVtuAcceptedPanelProps {
+  onlySambhram?: boolean;
+}
+
+export function isSambhramOffer(s: VtuOfferRecord): boolean {
+  const blob = `${s.college || ''} ${s.full_name || ''} ${s.email || ''}`.toLowerCase();
+  if (blob.includes('sambhram') || blob.includes('sambharam')) return true;
+  if (/(^|[.\-_])1st\d{2}[a-z]{2}\d{3}/.test((s.email || '').toLowerCase())) return true;
+  return false;
+}
+
+export default function AdminVtuAcceptedPanel({ onlySambhram = false }: AdminVtuAcceptedPanelProps) {
   const [offers, setOffers] = useState<VtuOfferRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -31,31 +42,33 @@ export default function AdminVtuAcceptedPanel() {
   const [domainFilter, setDomainFilter] = useState('ALL');
   const [previewOffer, setPreviewOffer] = useState<VtuOfferRecord | null>(null);
 
-  const fetchOffers = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await fetch('/api/admin/vtu-offers', { cache: 'no-store' });
-      if (res.status === 401) {
-        setError('Session expired. Please sign in again.');
-        return;
-      }
-      const data = (await res.json()) as { success?: boolean; offers?: VtuOfferRecord[]; error?: string };
-      if (data.success && Array.isArray(data.offers)) {
-        setOffers(data.offers);
-      } else {
-        setError(data.error || 'Failed to load VTU offer letters.');
-      }
-    } catch {
-      setError('Network error while loading offer letters.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchOffers();
-  }, [fetchOffers]);
+    let cancelled = false;
+    fetch('/api/admin/vtu-offers', { cache: 'no-store' })
+      .then(async (res) => {
+        if (cancelled) return;
+        if (res.status === 401) {
+          setError('Session expired. Please sign in again.');
+          return;
+        }
+        const data = (await res.json()) as { success?: boolean; offers?: VtuOfferRecord[]; error?: string };
+        if (cancelled) return;
+        if (data.success && Array.isArray(data.offers)) {
+          setOffers(data.offers);
+        } else {
+          setError(data.error || 'Failed to load VTU offer letters.');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setError('Network error while loading offer letters.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const refToSlug = (ref: string) => ref.replace(/\//g, '-');
 
@@ -78,16 +91,19 @@ export default function AdminVtuAcceptedPanel() {
     return `mailto:${encodeURIComponent(s.email)}?subject=${subject}&body=${body}`;
   };
 
+  const scopedOffers = onlySambhram ? offers.filter(isSambhramOffer) : offers;
+  const sambhramCount = offers.filter(isSambhramOffer).length;
+
   const exportCsv = () => {
     const headers = [
       'RefNo', 'FullName', 'Email', 'Domain', 'College', 'Location',
-      'Mode', 'Duration', 'StartMonth', 'EndMonth', 'Type', 'AcceptedOn', 'PDFFile'
+      'Mode', 'Duration', 'StartMonth', 'EndMonth', 'Type', 'AcceptedOn', 'PDFFile', 'SambhramHold'
     ];
-    const rows = offers.map((s) =>
+    const rows = scopedOffers.map((s) =>
       [
         s.offer_ref, s.full_name, s.email, s.domain, s.college, s.location,
         'HYBRID (ONLINE + OFFLINE)', '4 Months', 'January 2027', 'April 2027',
-        'Paid Internship', s.accepted_on, s.pdf_name
+        'Paid Internship', s.accepted_on, s.pdf_name, isSambhramOffer(s) ? 'YES' : 'NO'
       ]
         .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
         .join(',')
@@ -95,15 +111,17 @@ export default function AdminVtuAcceptedPanel() {
     const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `edu-yodha-vtu-${offers.length}-accepted-offers.csv`;
+    a.download = onlySambhram
+      ? `edu-yodha-vtu-sambhram-${scopedOffers.length}-offers.csv`
+      : `edu-yodha-vtu-${scopedOffers.length}-accepted-offers.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
 
-  const cloudCount = offers.filter((o) => o.domain.toLowerCase().includes('cloud')).length;
-  const fsdCount = offers.filter((o) => o.domain.toLowerCase().includes('full stack')).length;
+  const cloudCount = scopedOffers.filter((o) => o.domain.toLowerCase().includes('cloud')).length;
+  const fsdCount = scopedOffers.filter((o) => o.domain.toLowerCase().includes('full stack')).length;
 
-  const filtered = offers.filter((s) => {
+  const filtered = scopedOffers.filter((s) => {
     const matchesDomain =
       domainFilter === 'ALL' || s.domain.toLowerCase().includes(domainFilter.toLowerCase());
     const q = search.trim().toLowerCase();
@@ -134,22 +152,32 @@ export default function AdminVtuAcceptedPanel() {
   return (
     <div className="space-y-5">
       {/* Header Banner */}
-      <div className="bg-blue-50 border border-blue-200 border-l-4 border-l-[#1e40af] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className={`rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 border border-l-4 ${onlySambhram ? 'bg-amber-50 border-amber-200 border-l-amber-600' : 'bg-blue-50 border-blue-200 border-l-[#1e40af]'}`}>
         <div className="flex items-start gap-3">
-          <ShieldCheck className="w-5 h-5 text-[#1e40af] mt-0.5 shrink-0" />
+          <ShieldCheck className={`w-5 h-5 mt-0.5 shrink-0 ${onlySambhram ? 'text-amber-700' : 'text-[#1e40af]'}`} />
           <div className="text-xs sm:text-sm text-slate-700">
             <p className="font-bold text-[#0f172a]">
-              Private Admin-Only Offer Letters — VTU Internship Programme 2027
+              {onlySambhram
+                ? 'Sambhram Institute of Technology — Separate Section (Email Hold)'
+                : 'Private Admin-Only Offer Letters — VTU Internship Programme 2027'}
             </p>
             <p className="mt-0.5">
-              All {offers.length} PDFs are stored privately (not public URLs) and served exclusively behind your authenticated admin session.{' '}
-              <span className="font-semibold text-[#1e40af]">Internship Mode: HYBRID (ONLINE + OFFLINE)</span> • 4 Months (January 2027 – April 2027) • Paid Internship.
+              {onlySambhram ? (
+                <>
+                  Showing all <strong>{scopedOffers.length}</strong> Sambhram College students only. Their private PDFs are ready in Admin Dashboard and <strong>no automated offer-letter emails were sent</strong> to these students.
+                </>
+              ) : (
+                <>
+                  All {scopedOffers.length} PDFs are stored privately (not public URLs) and served exclusively behind your authenticated admin session ({sambhramCount} Sambhram on hold).{' '}
+                  <span className="font-semibold text-[#1e40af]">Internship Mode: HYBRID (ONLINE + OFFLINE)</span> • 4 Months (January 2027 – April 2027) • Paid Internship.
+                </>
+              )}
             </p>
           </div>
         </div>
         <button
           onClick={exportCsv}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 bg-white text-[#1e40af] text-xs font-semibold hover:bg-blue-100/50 transition-colors"
+          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border bg-white text-xs font-semibold transition-colors ${onlySambhram ? 'border-amber-300 text-amber-800 hover:bg-amber-100/50' : 'border-blue-200 text-[#1e40af] hover:bg-blue-100/50'}`}
         >
           <FileSpreadsheet className="w-3.5 h-3.5" /> Export CSV
         </button>
@@ -158,8 +186,8 @@ export default function AdminVtuAcceptedPanel() {
       {/* Mini KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-semibold text-slate-500 uppercase">Offer Accepted</p>
-          <p className="text-2xl font-bold text-[#0f172a] mt-1">{offers.length}</p>
+          <p className="text-xs font-semibold text-slate-500 uppercase">{onlySambhram ? 'Sambhram Students' : 'Offer Accepted'}</p>
+          <p className="text-2xl font-bold text-[#0f172a] mt-1">{scopedOffers.length}</p>
         </div>
         <div className="bg-blue-50/60 border border-blue-100 rounded-xl p-4">
           <p className="text-xs font-semibold text-blue-700 uppercase">Cloud Computing</p>
@@ -171,7 +199,7 @@ export default function AdminVtuAcceptedPanel() {
         </div>
         <div className="bg-green-50/60 border border-green-100 rounded-xl p-4">
           <p className="text-xs font-semibold text-green-700 uppercase">Private PDFs Ready</p>
-          <p className="text-2xl font-bold text-green-700 mt-1">{offers.length} / {offers.length}</p>
+          <p className="text-2xl font-bold text-green-700 mt-1">{scopedOffers.length} / {scopedOffers.length}</p>
         </div>
       </div>
 
@@ -192,7 +220,7 @@ export default function AdminVtuAcceptedPanel() {
           onChange={(e) => setDomainFilter(e.target.value)}
           className="border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#1e40af]/30"
         >
-          <option value="ALL">All Domains ({offers.length})</option>
+          <option value="ALL">All Domains ({scopedOffers.length})</option>
           <option value="Cloud Computing">Cloud Computing ({cloudCount})</option>
           <option value="Full Stack">Full Stack Web Development ({fsdCount})</option>
         </select>
@@ -235,9 +263,16 @@ export default function AdminVtuAcceptedPanel() {
                     HYBRID<br />(ONLINE + OFFLINE)
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-green-100 text-green-700">
-                      <CheckCircle2 className="w-3 h-3" /> Accepted
-                    </span>
+                    <div className="flex flex-col gap-1 items-start">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-green-100 text-green-700">
+                        <CheckCircle2 className="w-3 h-3" /> Accepted
+                      </span>
+                      {isSambhramOffer(s) && (
+                        <span className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                          Sambhram · Not Emailed
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1.5 whitespace-nowrap">
