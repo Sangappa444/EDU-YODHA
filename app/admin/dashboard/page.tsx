@@ -189,13 +189,13 @@ export default function AdminDashboard() {
                 onClick={() => setTab('offers')}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${tab === 'offers' ? 'bg-[#1e40af] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
               >
-                <span className="flex items-center gap-2"><FileText className="w-4 h-4" />Offer Letters (149)</span>
+                <span className="flex items-center gap-2"><FileText className="w-4 h-4" />Offer Letters (150)</span>
               </button>
               <button
                 onClick={() => setTab('sambhram')}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${tab === 'sambhram' ? 'bg-amber-600 text-white' : 'text-amber-700 bg-amber-50 hover:bg-amber-100'}`}
               >
-                <span className="flex items-center gap-2"><Users className="w-4 h-4" />Sambhram (24)</span>
+                <span className="flex items-center gap-2"><Users className="w-4 h-4" />Sambhram (25)</span>
               </button>
             </div>
             <div className="relative">
